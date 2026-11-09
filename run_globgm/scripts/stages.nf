@@ -109,7 +109,7 @@ process mf6_tree {
 }
 
 process post {
-  tag "${run}/${job}"
+  tag "${run}"
   publishDir "${params.output}/post", mode: 'link', pattern: '*.nc',
     saveAs: { phase == 'steady-state' ? "${phase}/${it.replaceFirst(/\.\d{8}_l/, '_l')}" : "${phase}/${it}" }
   publishDir params.logs, mode: 'link', pattern: '*.log'
@@ -117,15 +117,15 @@ process post {
     path tree
     path fields, stageAs: 'fields'
     tuple val(run), val(phase)
-    tuple val(job), path(inp)
+    path inp
     path mf6ggmpost
   output:
     path '*.nc'
     path '*.log'
   script:
   """
-  ./${mf6ggmpost} ${inp} > mf6ggmpost.${phase}.${job}.log 2>&1 \\
-    || { tail -n 40 mf6ggmpost.${phase}.${job}.log >&2; exit 1; }
+  ./${mf6ggmpost} ${inp} > mf6ggmpost.${phase}.log 2>&1 \\
+    || { tail -n 40 mf6ggmpost.${phase}.log >&2; exit 1; }
   """
 }
 
@@ -152,7 +152,7 @@ workflow phase {
     mf6(tree, strt, ph, sols, c.mf6, tool(c, c.mf6.mode == 'par' ? 'mf6_par' : 'mf6'))
     mf6_tree(tree, mf6.out.bin.collect(), mf6.out.lst.collect(), mf6.out.sim.collect(), ph)
     if (ph in c.post_phases)
-      post(mf6_tree.out, fl, [run, ph], Channel.fromList(c.post_jobs.collect { [it, cfg("mf6ggmpost_${run}.${it}.inp")] }), tool(c, 'mf6ggmpost'))
+      post(mf6_tree.out, fl, [run, ph], cfg("mf6ggmpost_${run}.inp"), tool(c, 'mf6ggmpost'))
   emit:
     mf6_tree.out
 }

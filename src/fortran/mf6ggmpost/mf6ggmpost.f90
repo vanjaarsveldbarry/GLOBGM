@@ -1,13 +1,13 @@
 program mf6ggmpost
   ! -- modules
   use utilsmod, only: i4b, mxslen, open_file, logmsg, errmsg, getwords, ta
-  use mf6_post_module, only: tPostSol, mf6_post_init_top, &
-    gncol, gnrow, gnlay, gxmin, gymin, gcs, sdate, comment, r8nodata
+  use mf6_post_module, only: tPostSol, mf6_post_init_top, mf6_post_write, &
+    gncol, gnrow, gnlay, gxmin, gymin, gcs, sdate, r8nodata
   !
   implicit none
   !
   ! -- locals
-  type(tPostSol) :: postsol
+  type(tPostSol), dimension(:), allocatable :: postsol
   character(len=mxslen) :: f, s, top
   character(len=mxslen), dimension(:), allocatable :: sa
   integer(i4b) :: iu, i, npost
@@ -27,18 +27,19 @@ program mf6ggmpost
   !
   call mf6_post_init_top(top)
   !
+  allocate(postsol(npost))
   do i = 1, npost
-    call logmsg('***** Processing '//ta((/i/))//'/'//ta((/npost/))//'...')
+    call logmsg('***** Reading solution '//ta((/i/))//'/'//ta((/npost/))//'...')
     read(iu,'(a)') s
-    if (s(1:1) == comment) then
-      call logmsg('Skipping...')
-      cycle
-    end if
     sa = getwords(s)
-    call postsol%init(sa)
-    call postsol%write()
-    call postsol%clean()
+    call postsol(i)%init(sa)
   end do
   close(iu)
+  !
+  call mf6_post_write(postsol)
+  !
+  do i = 1, npost
+    call postsol(i)%clean()
+  end do
   !
 end program

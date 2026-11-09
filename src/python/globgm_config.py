@@ -50,14 +50,6 @@ def window_cells(grid, window):
             math.ceil(cells(window["east"] - grid["xmin"]))]
 
 
-def post_jobs(cfg):
-    jobs = []
-    for isol in range(1, len(cfg["partition"]["solutions"]) + 1):
-        for output in cfg["post"]["outputs"]:
-            jobs.append((isol, output))
-    return jobs
-
-
 def mf6ggm_inp(cfg, here, phase):
     part = cfg["partition"]
 
@@ -128,24 +120,26 @@ def mf6_mod_inp(cfg, phase):
                 act_chd2=int(packages["chd2"]))
 
 
-def mf6ggmpost_inp(cfg, phase, isol, output):
+def mf6ggmpost_inp(cfg, phase):
     run = RUN[phase]
     first_month, last_month = month_range(cfg["time"])
+    end = first_month if run == "ss" else last_month
     fields_dir = "fields/steady-state" if run == "ss" else "fields/transient"
+    layer_min, layer_max = cfg["post"]["layers"]
+    hds = int("hds" in cfg["post"]["outputs"])
+    wtd = int("wtd" in cfg["post"]["outputs"])
+    nsol = len(cfg["partition"]["solutions"])
 
     return fill("mf6ggmpost.inp",
                 grid=grid_line(cfg["grid"]),
                 beg=first_month,
-                end=first_month if run == "ss" else last_month,
                 top=f"{fields_dir}/{cfg['fields']['files']['TOP']}.nc",
                 nodata=cfg["globals"]["nodata"],
-                phase=phase,
-                isol=isol,
-                run=run,
-                wtd=int(output == "wtd"),
-                layer_min=cfg["post"]["layers"][0],
-                layer_max=cfg["post"]["layers"][1],
-                output=output)
+                nsol=nsol,
+                solutions="\n".join(
+                    f"{phase}/ s {isol} .{run}.hds {hds} {wtd} {layer_min} {layer_max} "
+                    f"{first_month} {end} nc ./ {run}"
+                    for isol in range(1, nsol + 1)))
 
 
 def params_json(cfg, here):
@@ -168,7 +162,6 @@ def params_json(cfg, here):
         "binaries": str((here / cfg["run"]["binaries"]).resolve()),
         "phases": phases,
         "post_phases": cfg["post"]["phases"],
-        "post_jobs": [f"s{isol:02d}_{output}" for isol, output in post_jobs(cfg)],
         "sim": {phase: RUN[phase] for phase in phases},
         "subbasins": {"area": cfg["subbasins"]["area"]},
         "map_glob": {
@@ -200,8 +193,7 @@ def main(config_file, out):
         files[f"mf6ggm_{RUN[phase]}.inp"] = mf6ggm_inp(cfg, here, phase)
         files[f"mf6_mod_{RUN[phase]}.inp"] = mf6_mod_inp(cfg, phase)
     for phase in cfg["post"]["phases"]:
-        for isol, output in post_jobs(cfg):
-            files[f"mf6ggmpost_{RUN[phase]}.s{isol:02d}_{output}.inp"] = mf6ggmpost_inp(cfg, phase, isol, output)
+        files[f"mf6ggmpost_{RUN[phase]}.inp"] = mf6ggmpost_inp(cfg, phase)
     files["params.json"] = params_json(cfg, here)
 
     out.mkdir(parents=True, exist_ok=True)

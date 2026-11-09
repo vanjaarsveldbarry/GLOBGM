@@ -5,7 +5,7 @@ root="$(dirname "$(readlink -f "$0")")/.."
 root="$(readlink -f "$root")"
 cd "$root"
 
-# pixi run build
+pixi run build
 
 out="$root/../output/run_globgm"
 mkdir -p "$out"

@@ -9,11 +9,7 @@ module mf6_post_module
   private
   !
   ! -- parameters
-  character(len=1), parameter :: comment = '#'
   real(r8b) :: r8nodata = -9999.D0
-  !
-  integer(i4b), parameter :: i_hds = 0
-  integer(i4b), parameter :: i_wtd = 1
   !
   ! mf6 binary head record: kstp, kper, pertim, totim, text(16), ncol, nrow, ilay
   integer(i8b), parameter :: nbhdr = 4 + 4 + 8 + 8 + 16 + 4 + 4 + 4
@@ -39,7 +35,8 @@ module mf6_post_module
     character(len=mxslen) :: in_postf = ''
     character(len=mxslen) :: out_dir  = ''
     character(len=mxslen) :: out_pref = ''
-    integer(i4b)          :: itype    = 0
+    logical               :: hds      = .false.
+    logical               :: wtd      = .false.
     integer(i4b)          :: il_min   = 0
     integer(i4b)          :: il_max   = 0
     integer(i4b)          :: kper_beg = 0
@@ -77,17 +74,15 @@ module mf6_post_module
     type(tGen), pointer :: gen => null()
   contains
     procedure :: init  => mf6_post_sol_init
-    procedure :: write => mf6_post_sol_write
     procedure :: clean => mf6_post_sol_clean
   end type tPostSol
   !
   save
   !
-  public :: comment
   public :: r8nodata
   public :: tPostSol
   public :: gncol, gnrow, gnlay, gxmin, gymin, gcs, sdate
-  public :: mf6_post_init_top
+  public :: mf6_post_init_top, mf6_post_write
   
   contains
   !
@@ -242,13 +237,13 @@ module mf6_post_module
     call get_ymd_from_jd(jd, idum, y, m, d)
     ts = ta((/y/))//ta((/m/),'(i2.2)')//ta((/d/),'(i2.2)')
     !
-    f = trim(gen%out_dir)//trim(name)//'_'//trim(gen%out_pref)// &
+    f = trim(gen%out_dir)//name//'.'//trim(gen%out_pref)//'.'// &
       trim(ts)//'_l'//ta((/il/))//'.nc'
     !
     return
   end function mf6_post_get_out_pref
   !
-  subroutine mf6_post_mod_put_data(this, il, imod, bb, r8x, laytop)
+  subroutine mf6_post_mod_put_data(this, il, imod, bb, hds, wtd, laytop)
 ! ******************************************************************************
     ! Node by node into the solution raster: a model's own bounding box can
     ! be near-global (scattered islands) for a few nodes.
@@ -256,8 +251,9 @@ module mf6_post_module
     class(tPostMod) :: this
     integer(i4b), intent(in) :: il
     integer(i4b), intent(in) :: imod
-    type(tBb), intent(in) :: bb ! of r8x, the solution's
-    real(r8b), dimension(:,:), intent(inout) :: r8x
+    type(tBb), intent(in) :: bb
+    real(r4b), dimension(:,:), allocatable, intent(inout) :: hds
+    real(r4b), dimension(:,:), allocatable, intent(inout) :: wtd
     integer(i4b), dimension(:,:), allocatable, intent(inout) :: laytop ! il == 0 only
     ! --- local
     integer(i4b) :: gil, gir, gic, ir, ic, i
@@ -277,12 +273,14 @@ module mf6_post_module
       else
         if (gil /= il) cycle
       end if
-      if (this%gen%itype == i_wtd) then
-        r8v = this%top(i) - this%r8buff(i) !Water table depth > 0!
-      else
+      if (this%gen%hds) then
         r8v = this%r8buff(i)
+        if (r8v /= r8nodata) hds(ic,ir) = real(r8v, r4b)
       end if
-      if (r8v /= r8nodata) r8x(ic,ir) = r8v
+      if (this%gen%wtd) then
+        r8v = this%top(i) - this%r8buff(i)
+        if (r8v /= r8nodata) wtd(ic,ir) = real(r8v, r4b)
+      end if
     end do
     !
     return
@@ -320,12 +318,12 @@ module mf6_post_module
     real(r4b), dimension(:,:), pointer :: blk => null()
 ! ------------------------------------------------------------------------------
     !
-    ! 1                              2 3 4       5 6 7 8      9      10 11        12
-    ! ../output/mf6ggm/steady-state/ s 1 .ss.hds 1 1 2 196001 196001 nc ../out/ wtd.ss.
-    if (size(sa) /= 12) then
-      call errmsg('Expected 12 fields: <in_dir> s <solution> <hds postfix> '// &
-        '<0: head | 1: water table depth> <il_min> <il_max> <yyyymm beg> <yyyymm end> '// &
-        'nc <out_dir> <out_pref>')
+    ! 1                              2 3 4       5 6 7 8 9      10     11 12      13
+    ! ../output/mf6ggm/steady-state/ s 1 .ss.hds 1 1 1 2 196001 196001 nc ../out/ ss
+    if (size(sa) /= 13) then
+      call errmsg('Expected 13 fields: <in_dir> s <solution> <hds postfix> '// &
+        '<write head 0|1> <write water table depth 0|1> <il_min> <il_max> '// &
+        '<yyyymm beg> <yyyymm end> nc <out_dir> <out_pref>')
     end if
     !
     allocate(this%gen); gen => this%gen
@@ -335,34 +333,35 @@ module mf6_post_module
     end if
     read(sa(3),*) this%solid
     gen%in_postf = sa(4)
-    read(sa(5),*) gen%itype
-    if ((gen%itype /= i_hds).and.(gen%itype /= i_wtd)) then
-      call errmsg('Unsupported type '//trim(sa(5))//'; 0 (head) or 1 (water table depth).')
+    gen%hds = trim(sa(5)) == '1'
+    gen%wtd = trim(sa(6)) == '1'
+    if (.not.(gen%hds.or.gen%wtd)) then
+      call errmsg('Nothing to write: head and water table depth are both off.')
     end if
-    read(sa(6),*) gen%il_min
-    read(sa(7),*) gen%il_max
+    read(sa(7),*) gen%il_min
+    read(sa(8),*) gen%il_max
     if ((gen%il_min < 0).or.(gen%il_min > gen%il_max).or.(gen%il_max > gnlay)) then
-      call errmsg('Invalid layer range '//trim(sa(6))//' '//trim(sa(7))//'.')
+      call errmsg('Invalid layer range '//trim(sa(7))//' '//trim(sa(8))//'.')
     end if
-    if ((len_trim(sa(8)) /= 6).or.(len_trim(sa(9)) /= 6).or.(len_trim(sdate) /= 6)) then
+    if ((len_trim(sa(9)) /= 6).or.(len_trim(sa(10)) /= 6).or.(len_trim(sdate) /= 6)) then
       call errmsg('Dates must be yyyymm.')
     end if
     !
     read(sdate(1:4),*) ys; read(sdate(5:6),*) mns
-    read(sa(8)(1:4),*) y; read(sa(8)(5:6),*) mn
-    gen%kper_beg = y*12 + (mn - 1) - (ys*12 + mns - 1) + 1
     read(sa(9)(1:4),*) y; read(sa(9)(5:6),*) mn
+    gen%kper_beg = y*12 + (mn - 1) - (ys*12 + mns - 1) + 1
+    read(sa(10)(1:4),*) y; read(sa(10)(5:6),*) mn
     gen%kper_end = y*12 + (mn - 1) - (ys*12 + mns - 1) + 1
     if ((gen%kper_beg < 1).or.(gen%kper_end < gen%kper_beg)) then
-      call errmsg('Invalid date range '//trim(sa(8))//' '//trim(sa(9))// &
+      call errmsg('Invalid date range '//trim(sa(9))//' '//trim(sa(10))// &
         ' for start date '//trim(sdate)//'.')
     end if
     !
-    if (trim(sa(10)) /= 'nc') then
-      call errmsg('Unsupported output format '''//trim(sa(10))//'''; only nc.')
+    if (trim(sa(11)) /= 'nc') then
+      call errmsg('Unsupported output format '''//trim(sa(11))//'''; only nc.')
     end if
-    gen%out_dir  = sa(11)
-    gen%out_pref = sa(12)
+    gen%out_dir  = sa(12)
+    gen%out_pref = sa(13)
     !
     write(this%solname,'(a,i2.2)') 's', this%solid
     f = trim(gen%in_dir)//'solutions/post_mappings/'//trim(this%solname)//'.modmap.bin'
@@ -393,7 +392,7 @@ module mf6_post_module
     this%bb%nrow = this%bb%ir1 - this%bb%ir0 + 1
     !
     ! one read of the top for the solution, not one per model
-    if (gen%itype == i_wtd) then
+    if (gen%wtd) then
       call raster_read_block(topr, &
         this%bb%ir0-topiroff, this%bb%ir1-topiroff, &
         this%bb%ic0-topicoff, this%bb%ic1-topicoff, blk)
@@ -407,54 +406,76 @@ module mf6_post_module
     return
   end subroutine mf6_post_sol_init
   
-  subroutine mf6_post_sol_write(this)
+  subroutine mf6_post_write(sols)
 ! ******************************************************************************
     ! -- arguments
-    class(tPostSol) :: this
+    type(tPostSol), dimension(:), intent(inout) :: sols
     ! --- local
+    type(tGen), pointer :: gen => null()
+    type(tBb) :: bb
     character(len=:), allocatable :: f
-    integer(i4b) :: i, il, kper
+    integer(i4b) :: i, j, il, kper
     real(r8b) :: t, xmin, ymin
-    real(r8b), dimension(:,:), allocatable :: sr8wk
+    real(r4b) :: r4nodata
+    real(r4b), dimension(:,:), allocatable :: hds, wtd
     integer(i4b), dimension(:,:), allocatable :: laytop
 ! ------------------------------------------------------------------------------
-    allocate(sr8wk(this%bb%ncol,this%bb%nrow))
-    if (this%gen%il_min == 0) allocate(laytop(this%bb%ncol,this%bb%nrow))
-    xmin = gxmin + (this%bb%ic0-1)*gcs
-    ymin = gymin + (gnrow-this%bb%ir1)*gcs
+    gen => sols(1)%gen
+    r4nodata = real(r8nodata, r4b)
+    bb%ic0 = topicoff + 1; bb%ic1 = topicoff + topr%ncol
+    bb%ir0 = topiroff + 1; bb%ir1 = topiroff + topr%nrow
+    bb%ncol = topr%ncol; bb%nrow = topr%nrow
+    if (gen%hds) allocate(hds(bb%ncol,bb%nrow))
+    if (gen%wtd) allocate(wtd(bb%ncol,bb%nrow))
+    if (gen%il_min == 0) allocate(laytop(bb%ncol,bb%nrow))
+    xmin = gxmin + (bb%ic0-1)*gcs
+    ymin = gymin + (gnrow-bb%ir1)*gcs
     !
-    do kper = this%gen%kper_beg, this%gen%kper_end
+    do kper = gen%kper_beg, gen%kper_end
       t = -DONE
-      do i = 1, this%nmod
-        if (this%mod(i)%iu <= 0) cycle
-        call this%mod(i)%read(kper)
-        if (t < DZERO) t = this%mod(i)%totim_read
-        if (this%mod(i)%totim_read /= t) then
-          call errmsg('Inconsistent totim for stress period '//ta((/kper/))//'.')
-        end if
+      do j = 1, size(sols)
+        do i = 1, sols(j)%nmod
+          if (sols(j)%mod(i)%iu <= 0) cycle
+          call sols(j)%mod(i)%read(kper)
+          if (t < DZERO) t = sols(j)%mod(i)%totim_read
+          if (sols(j)%mod(i)%totim_read /= t) then
+            call errmsg('Inconsistent totim for stress period '//ta((/kper/))//'.')
+          end if
+        end do
       end do
       if (t < DZERO) then
-        call errmsg('No model heads found for '//trim(this%solname)//'.')
+        call errmsg('No model heads found.')
       end if
       !
-      do il = this%gen%il_min, this%gen%il_max
-        sr8wk = r8nodata
+      do il = gen%il_min, gen%il_max
+        if (gen%hds) hds = r4nodata
+        if (gen%wtd) wtd = r4nodata
         if (il == 0) laytop = 0
-        do i = 1, this%nmod
-          if (this%mod(i)%iu <= 0) cycle
-          call this%mod(i)%put_data(il, i, this%bb, sr8wk, laytop)
+        do j = 1, size(sols)
+          do i = 1, sols(j)%nmod
+            if (sols(j)%mod(i)%iu <= 0) cycle
+            call sols(j)%mod(i)%put_data(il, sols(j)%mod(i)%modid, bb, hds, wtd, laytop)
+          end do
         end do
-        f = mf6_post_get_out_pref(this%solname, t, il, this%gen)
-        call logmsg('Writing '//f//'...')
-        call raster_write(f, real(sr8wk,r4b), xmin, ymin, gcs, real(r8nodata,r4b))
+        if (gen%hds) then
+          f = mf6_post_get_out_pref('hds', t, il, gen)
+          call logmsg('Writing '//f//'...')
+          call raster_write(f, hds, xmin, ymin, gcs, r4nodata)
+        end if
+        if (gen%wtd) then
+          f = mf6_post_get_out_pref('wtd', t, il, gen)
+          call logmsg('Writing '//f//'...')
+          call raster_write(f, wtd, xmin, ymin, gcs, r4nodata)
+        end if
       end do
     end do
     !
-    deallocate(sr8wk)
+    if (allocated(hds)) deallocate(hds)
+    if (allocated(wtd)) deallocate(wtd)
     if (allocated(laytop)) deallocate(laytop)
     !
     return
-  end subroutine mf6_post_sol_write
+  end subroutine mf6_post_write
   
   subroutine mf6_post_sol_clean(this)
 ! ******************************************************************************

@@ -11,6 +11,7 @@ def generate_configs() {
 
 workflow {
   def c = generate_configs()
+
   preprocess_inputs(c,
     src('{globgm_raster,make_subbasins,make_d_top_2,make_fields}.py'))
 
