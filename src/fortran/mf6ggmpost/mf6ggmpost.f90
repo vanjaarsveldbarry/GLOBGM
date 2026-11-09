@@ -2,7 +2,7 @@ program mf6ggmpost
   ! -- modules
   use utilsmod, only: i4b, mxslen, open_file, logmsg, errmsg, getwords, ta
   use mf6_post_module, only: tPostSol, mf6_post_init_top, &
-    gncol, gnrow, gnlay, gxmin, gymin, gcs, sdate, comment, include_sea, r8nodata
+    gncol, gnrow, gnlay, gxmin, gymin, gcs, sdate, comment, r8nodata
   !
   implicit none
   !
@@ -22,14 +22,8 @@ program mf6ggmpost
   read(iu,*) gncol, gnrow, gnlay, gxmin, gymin, gcs
   read(iu,*) sdate
   read(iu,'(a)') top
-  read(iu,*) i
-  include_sea = (i == 1)
   read(iu,*) r8nodata
   read(iu,*) npost
-  !
-  if (include_sea) then
-    call logmsg('***** WARNING: output for sea cells enabled! *****')
-  end if
   !
   call mf6_post_init_top(top)
   !

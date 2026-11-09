@@ -9,8 +9,6 @@ module mf6_post_module
   private
   !
   ! -- parameters
-  logical :: include_sea = .true.
-  !
   character(len=1), parameter :: comment = '#'
   real(r8b) :: r8nodata = -9999.D0
   !
@@ -85,7 +83,6 @@ module mf6_post_module
   !
   save
   !
-  public :: include_sea
   public :: comment
   public :: r8nodata
   public :: tPostSol
@@ -268,7 +265,7 @@ module mf6_post_module
 ! ------------------------------------------------------------------------------
     do i = 1, this%nodes
       gil = this%giliric(1,i); gir = this%giliric(2,i); gic = this%giliric(3,i) ! global
-      if (include_sea) gil = abs(gil)
+      gil = abs(gil) ! sea cells are stored negative
       ir = gir - bb%ir0 + 1; ic = gic - bb%ic0 + 1 ! local
       !check
       if ((ir < 1).or.(ir > bb%nrow).or.(ic < 1).or.(ic > bb%ncol)) then

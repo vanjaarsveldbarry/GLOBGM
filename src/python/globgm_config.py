@@ -1,14 +1,14 @@
-"""The two GLOBGM configuration files, turned into what the tools read.
+"""The GLOBGM run configuration, turned into what the tools read.
 
   globgm_config.py run <globgm.toml> <output>
       writes the mf6ggm / mf6ggmpost .inp files, fields.json and
       params.json (read by main.nf) into <output>/config and empties the
       rest of <output>, the published view Nextflow refills from its cache
-  globgm_config.py build-env <build.toml>
-      prints KEY='value' lines for `eval` in src/scripts/build_*.sh
 
-Paths in either file are relative to the file's own directory and come out
-absolute in params.json and the build env; main.nf calls `run` with the
+The build configuration is src/fortran/CMakePresets.json (`pixi run build`).
+
+Paths in the file are relative to its own directory and come out
+absolute in params.json; main.nf calls `run` with the
 output root from nextflow.config. fields.json names the inputs by absolute
 path; the .inp files instead name files relative to the Nextflow task directory that runs the tool,
 in the layout stages.nf stages them (see TREE_UP below), so that they are the
@@ -17,7 +17,6 @@ file is a build artefact: edit the TOML instead.
 """
 import json
 import math
-import shlex
 import shutil
 import sys
 import tomllib
@@ -39,7 +38,7 @@ IMS_KEYS = (
 COMPLEXITY = ("SIMPLE", "MODERATE", "COMPLEX")
 PRINT_OPTION = ("NONE", "SUMMARY", "ALL", "ALLITER")
 RCLOSE_OPTION = ("", "STRICT", "L2NORM_RCLOSE", "RELATIVE_RCLOSE")
-PACKAGES = ("sto", "riv", "wel", "chd", "chd2")
+PACKAGES = ("sto", "riv", "wel", "chd2")
 MF6GGM_WRITE = ("all", "solutions")
 # [inputs] files; make_fields.py reads all but the first four from fields.json
 INPUT_KEYS = ("ldd", "dem", "confining", "lakes", "cell_area", "channel", "thickness",
@@ -75,10 +74,6 @@ def field_base(key):
 # mf6 runs from <phase>/solutions/run_output and reads the starting heads from
 # the path mf6ggm copied verbatim into the .ic files, hence TREE_UP on those two.
 TREE_UP = Path("../../..")
-
-BUILD_PATHS = {("build", "dir"), ("tools", "bindir"), ("metis", "src"),
-               ("metis", "prefix"), ("mf6", "src"), ("mf6", "patch")}
-
 
 def fail(msg):
     raise ValueError(msg)
@@ -298,7 +293,7 @@ def write_mf6_mod_inp(cfg, phase, out):
     if sv["rclose_option"]:
         lines.append(f"RCLOSE_OPTION {sv['rclose_option']}")
     lines += [f"NEWTON {int(sv['newton'])}", f"EXCHANGE_NEWTON {int(sv['exchange_newton'])}"]
-    lines += ["", "# model", f"ICELLTYPE {m['icelltype']}", f"FORCE_SEA {int(m['force_sea'])}",
+    lines += ["", "# model", f"ICELLTYPE {m['icelltype']}",
               f"NSTP_FAC {m['nstp_fac']}", f"NDRNSYS {m['drain_systems']}", f"NRIVSYS {m['river_systems']}"]
     lines += [f"ACT_{k.upper()} {int(v)}" for k, v in m["packages"].items()]
     return write(out / f"mf6_mod_{run}.inp", lines)
@@ -318,7 +313,7 @@ def write_mf6ggmpost_inps(cfg, phase, out):
     end = beg if run == "ss" else end_yyyymm(cfg)
     return [write(out / f"mf6ggmpost_{run}.s{isol:02d}_{o}.inp", [
         grid_line(cfg), beg, fields_dir(phase) / f"{cfg['fields']['files']['TOP']}.nc",
-        int(p["include_sea"]), cfg["globals"]["nodata"], 1,
+        cfg["globals"]["nodata"], 1,
         f"{phase}/ s {isol} .{run}.hds {int(o == 'wtd')} {p['layers'][0]} {p['layers'][1]} "
         f"{beg} {end} nc ./ {o}.{run}.",
     ]) for isol, o in post_jobs(cfg)]
@@ -372,7 +367,6 @@ def write_params_json(cfg, out):
         "preprocess_inputs": {"area": cfg["subbasins"]["area"]},
         "map_glob": {
             "window": " ".join(str(x) for x in window(cfg)),
-            "sea_boundary": int(dm["sea_boundary"]),
             "layer_threshold": dm["layer_threshold"],
             "max_neighbours": dm["max_neighbours"],
         },
@@ -403,20 +397,6 @@ def write_run(cfg, out):
     return sorted(f.name for f in written)
 
 
-def build_env(path):
-    cfg = tomllib.loads(path.read_text())
-    base = path.parent
-    lines = []
-    for section, table in cfg.items():
-        for key, value in table.items():
-            if (section, key) in BUILD_PATHS:
-                value = (base / value).resolve()
-            elif isinstance(value, bool):
-                value = int(value)
-            lines.append(f"{section.upper()}_{key.upper()}={shlex.quote(str(value))}")
-    return "\n".join(lines)
-
-
 def main(argv):
     cmd, path = argv[0], Path(argv[1]).resolve()
     if cmd == "run":
@@ -426,8 +406,6 @@ def main(argv):
         r0, r1, c0, c1 = window(cfg)
         print(f"window: rows {r0}-{r1} cols {c0}-{c1}")
         print(f"{out}: {' '.join(names)}")
-    elif cmd == "build-env":
-        print(build_env(path))
     else:
         raise SystemExit(__doc__)
 

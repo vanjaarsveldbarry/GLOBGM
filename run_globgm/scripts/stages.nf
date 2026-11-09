@@ -39,7 +39,7 @@ process map_glob {
   script:
   """
   mkdir -p datamap
-  tools/datamap ${c.sea_boundary} datamap/map_glob ${cat} ${d_top_2} \\
+  tools/datamap datamap/map_glob ${cat} ${d_top_2} \\
     ${c.layer_threshold} ${c.max_neighbours} ${c.window} > datamap.log 2>&1 \\
     || { tail -n 40 datamap.log >&2; exit 1; }
   """

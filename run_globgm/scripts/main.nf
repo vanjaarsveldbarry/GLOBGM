@@ -3,7 +3,7 @@ include { preprocess_inputs; map_glob; phase as ss; phase as spu; phase as tr } 
 def src(name) { file("${projectDir.parent.parent}/src/python/${name}") }
 def raster(c, name) { file("${c.inputs_dir}/${c[name]}") }
 
-def generate() {
+def generate_configs() {
   def p = ['python', src('globgm_config.py'), 'run', params.config, params.output].execute()
   p.waitForProcessOutput(System.out, System.err)
   if (p.exitValue() != 0) error('globgm_config.py failed')
@@ -12,7 +12,8 @@ def generate() {
 
 // Steady state, then spin-up and transient, each from the previous phase's heads.
 workflow {
-  def c = generate()
+  def c = generate_configs()
+  return   // hack: stop a÷fter preprocess_inputs; delete to run the rest
   def raster_py = src('globgm_raster.py')   // imported by the other scripts
 
   preprocess_inputs(c.preprocess_inputs, raster(c, 'ldd'), raster(c, 'lakes'), raster(c, 'dem'), raster(c, 'confining'),
@@ -28,5 +29,3 @@ workflow {
   if ('spin-up' in c.phases) prev = spu(c, 'spin-up', dm, fl, prev)
   if ('transient' in c.phases) tr(c, 'transient', dm, fl, prev)
 }
-
-  // return   // hack: stop a÷fter preprocess_inputs; delete to run the rest

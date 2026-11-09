@@ -29,8 +29,6 @@ ipykernel = ">=7.4.0,<8"
 jupyter_bokeh = ">=4.1.0,<5"
 colorcet = ">=3.2.1,<4"
 
+
 [tasks]
-build_globgm = "bash src/scripts/build_globgm.sh"
-# launched from the run's output root, so .nextflow/ and logs/ land there
-run_globgm = "mkdir -p ../output/run_globgm && cd ../output/run_globgm && nextflow -log logs/nextflow.log run $PIXI_PROJECT_ROOT/run_globgm/scripts/main.nf"
-run_globgm_slurm = "mkdir -p ../output/run_globgm && cd ../output/run_globgm && nextflow -log logs/nextflow.log run $PIXI_PROJECT_ROOT/run_globgm/scripts/main.nf -profile slurm"
+build = { cmd = "cmake --preset release && cmake --build --preset release", cwd = "src/fortran" }

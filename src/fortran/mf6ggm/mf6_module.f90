@@ -294,7 +294,6 @@ module mf6_module
     type(tNodTab), dimension(:,:), allocatable :: tab     ! (selection, layer)
     type(tListPck), dimension(npck)        :: lp
   contains
-    procedure :: get_model_name => mf6_mod_get_model_name
     procedure :: set_disu       => mf6_mod_set_disu
     procedure :: get_i_raw      => mf6_mod_get_i_raw
     procedure :: get_val        => mf6_mod_get_val_r8
@@ -2073,24 +2072,6 @@ module mf6_module
     return
   end function mf6_mod_count_i1a
   
-  subroutine mf6_mod_get_model_name(this, i, modelname)
-! ******************************************************************************
-! ******************************************************************************
-!
-!    SPECIFICATIONS:
-! ------------------------------------------------------------------------------
-!
-    ! -- dummy
-    class(tMf6_mod) :: this
-    integer(i4b), intent(in) :: i
-    character(len=*), intent(out) :: modelname
-    ! -- local
-! ------------------------------------------------------------------------------
-    write(modelname,'(a,i5.5)') 'm', i
-    !
-    return
-  end subroutine mf6_mod_get_model_name
-  !  
   subroutine mf6_mod_set_disu(this)
 ! ******************************************************************************
 ! ******************************************************************************
@@ -2477,7 +2458,6 @@ module mf6_module
     this%pckact(iwel) = raw%geti('act_wel',idef=1)
     this%pckact(ighb1) = raw%geti('act_ghb',idef=0)
     this%pckact(ighb2) = raw%geti('act_ghb2',idef=0)
-    this%pckact(ichd1) = raw%geti('act_chd',idef=1)
     this%pckact(ichd2) = raw%geti('act_chd2',idef=1)
     !
     call this%write_disu(lbin, lbinpos)
@@ -3428,8 +3408,7 @@ module mf6_module
       call write_block_end(iu, 'DIMENSIONS')
       call wline(iu, '')
       call write_block_begin(iu, 'PERIOD 1')
-      if ((ipack == ichd1).and.(raw%geti('force_sea',idef=0) == 1)) then
-        call logmsg('***** Forcing zero head sea-level! *****')
+      if (ipack == ichd1) then ! sea level
         do i = 1, size(r8wrk)
           r8wrk(i) = DZERO
         end do

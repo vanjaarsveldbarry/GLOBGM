@@ -1,31 +1,27 @@
-# GLOBGM run configuration. globgm_config.py turns it into <output>/config/; paths are relative to this file.
-
 [globals]
 nodata = -9999.0   # float rasters written (sub-basins use 0, as datamap requires)
 
 [run]
-# Ordered subset starting with "steady-state"; transient without spin-up starts from the steady-state heads.
 phases = ["steady-state", "spin-up", "transient"]
-binaries = "../../../output/run_globgm/binaries"   # where build.toml installs the tools
-mf6_mode = "par"   # "ser": one process per simulation; "par": mpirun, ranks from [partition]
+binaries = "../../../output/run_globgm/binaries"
+mf6_mode = "par"
 mpirun_args = ""
 
 [grid]
-# The global 30-arcsecond input grid; changes only with a different dataset.
 ncol = 43200
 nrow = 21600
 xmin = -180.0
 ymin = -90.0
 cellsize = 0.008333333333333333
-nlay = 2   # the tools hardwire two
+nlay = 2
 
 [window]
 # Degrees, snapped outward to whole cells.
 # British Isles
-# north = 61.0
-# south = 49.8
-# west = -11.0
-# east = 2.0
+north = 61.0
+south = 49.8
+west = -11.0
+east = 2.0
 
 # Australia
 # north = -9.0
@@ -34,57 +30,52 @@ nlay = 2   # the tools hardwire two
 # east = 154.0
 
 # Global
-north = 90.0
-south = -90.0
-west = -180.0
-east = 180.0
+# north = 90.0
+# south = -90.0
+# west = -180.0
+# east = 180.0
 
 [inputs]
 dir = "/gpfs/work4/0/prjs1222/globgm_port/input"
 ldd = "lddsound_30sec_version_202005XX_correct_lat.nc"
 dem = "topography_30sec_03sec/dem_average_topography_parameters_30sec_february_2021_global_covered_with_zero.nc"
 confining = "confining_layer_thickness_version_2016_remapbil_to_30sec.nc"
-lakes = "lakes_and_reservoirs_30sec_global_2019_version_202005XX.nc"   # waterBodyIds: never split across sub-basins
-# The rest feed the derived fields; all on the 30" grid, north up. Relative to dir, or absolute.
+lakes = "lakes_and_reservoirs_30sec_global_2019_version_202005XX.nc"
 cell_area = "/gpfs/work4/0/prjs1222/globgm_input/_data/globgm_input/cdo_grid_area_30sec_map_correct_lat.nc"
-channel = "/gpfs/work4/0/prjs1222/globgm_input/_data/globgm_input/channel_parameters_30sec_february_2021_global_covered_with_zero.nc"   # bankfull width/depth, gradient, floodplain and riverbed DEM
-thickness = "/gpfs/work4/0/prjs1222/globgm_input/_data/globgm_input/thickness_05min_remapbil_to_30sec_filled_with_pcr_correct_lat.nc"   # total aquifer thickness, m
-ksat = "/gpfs/work4/0/prjs1222/globgm_input/_data/globgm_input/k_conductivity_aquifer_30sec_v20241001.nc"   # m/d
+channel = "/gpfs/work4/0/prjs1222/globgm_input/_data/globgm_input/channel_parameters_30sec_february_2021_global_covered_with_zero.nc"
+thickness = "/gpfs/work4/0/prjs1222/globgm_input/_data/globgm_input/thickness_05min_remapbil_to_30sec_filled_with_pcr_correct_lat.nc"
+ksat = "/gpfs/work4/0/prjs1222/globgm_input/_data/globgm_input/k_conductivity_aquifer_30sec_v20241001.nc"
 specific_yield = "/gpfs/work4/0/prjs1222/globgm_input/_data/globgm_input/specific_yield_aquifer_30sec_v20241001.nc"
-recession = "/gpfs/work4/0/prjs1222/globgm_input/_data/globgm_input/recession_coefficient_30sec_filled_v20241001.nc"   # 1/d
-unconsolidated = "/gpfs/work4/0/prjs1222/globgm_input/_data/globgm_input/unconsolidated_class_v20241001.nc"   # lithology classes of [fields.calibration]
+recession = "/gpfs/work4/0/prjs1222/globgm_input/_data/globgm_input/recession_coefficient_30sec_filled_v20241001.nc"
+unconsolidated = "/gpfs/work4/0/prjs1222/globgm_input/_data/globgm_input/unconsolidated_class_v20241001.nc"
 consolidated = "/gpfs/work4/0/prjs1222/globgm_input/_data/globgm_input/consolidated_class_v20241001.nc"
 carbonate = "/gpfs/work4/0/prjs1222/globgm_input/_data/globgm_input/carbonate_class_v20241001.nc"
-# Monthly forcing on one time axis; steady state is its day-weighted mean, transient takes the [time] months.
-recharge = "forcing_30sec_global/1979_1994/gwRecharge_monthTot_output.nc"   # m per month
-abstraction = "forcing_30sec_global/1979_1994/totalGroundwaterAbstraction_monthTot_output.nc"   # m per month
-discharge = "forcing_30sec_global/1979_1994/discharge_monthAvg_output.nc"   # m3/s
+recharge = "forcing_30sec_global/1979_1994/gwRecharge_monthTot_output.nc"
+abstraction = "forcing_30sec_global/1979_1994/totalGroundwaterAbstraction_monthTot_output.nc"
+discharge = "forcing_30sec_global/1979_1994/discharge_monthAvg_output.nc"
 
 [subbasins]
-area = 500.0   # km2 target sub-basin area (~246k sub-basins globally)
+area = 500.0
 
 [datamap]
-sea_boundary = true   # sea cells next to land become constant-head nodes
-layer_threshold = 0.1001   # m of confining layer above which a cell gets two layers
-max_neighbours = 100000   # datamap work-array size per catchment
+layer_threshold = 0.1001
+max_neighbours = 100000
 
 [time]
-start = "1979-01"   # first stress period, within the forcing; the steady state is dated this month
+start = "1979-01"
 start_day = 1
 time_units = "DAYS"
-months = 12   # spin-up and transient periods; must be >= spinup_months
+months = 12
 spinup_months = 12
 
 [partition]
-# Solution i takes datamap's i-th largest region; mpi_ranks <= submodels.
-# Optional per solution: active = false, or partition_file = "<abs path>" instead of submodels/mpi_ranks.
 # Global
-solutions = [
-  { submodels = 224, mpi_ranks = 224 },
-  { submodels = 96,  mpi_ranks = 96 },
-  { submodels = 32,  mpi_ranks = 32 },
-  { submodels = 32,  mpi_ranks = 32 },
-]
+# solutions = [
+#   { submodels = 224, mpi_ranks = 224 },
+#   { submodels = 96,  mpi_ranks = 96 },
+#   { submodels = 32,  mpi_ranks = 32 },
+#   { submodels = 32,  mpi_ranks = 32 },
+# ]
 
 # Australia
 # solutions = [
@@ -93,16 +84,16 @@ solutions = [
 # ]
 
 # British Isles
-# solutions = [
-#   { submodels = 8, mpi_ranks = 8 },
-#   { submodels = 4, mpi_ranks = 4 },
-# ]
+solutions = [
+  { submodels = 8, mpi_ranks = 8 },
+  { submodels = 4, mpi_ranks = 4 },
+]
 
-last_takes_remaining = true   # the last solution takes every remaining region
+last_takes_remaining = true
 single_model_solutions = 0
 metis_imbalance = 1.00001
 mf6ggm_write = "all"   # "all" | "solutions" | [first, last] model ids
-write_model_ids = true   # also write model-id rasters
+write_model_ids = true
 
 [solver]
 complexity = "SIMPLE"   # SIMPLE | MODERATE | COMPLEX
@@ -117,23 +108,18 @@ OUTER_MAXIMUM = 10000
 INNER_MAXIMUM = 150
 
 [model]
-icelltype = 0   # 0 confined, 1 convertible
-force_sea = false   # sea heads forced to 0 instead of the initial head
-nstp_fac = 1   # time steps per period = days in month * nstp_fac
+icelltype = 0
+nstp_fac = 1
 drain_systems = 1
 river_systems = 1
 
 [model.packages]
-# DRN and RCH are always on.
 sto = true
 riv = true
 wel = true
-chd = true
 chd2 = true
 
 [fields.files]
-# made from [inputs] by preprocess_inputs, into <output>/preprocess_inputs/fields
-# mf6ggm key (optional _L<n>[:<m>] layers, _S<n> system) = file name without .nc.
 TOP = "top_uppermost_layer"
 BOT_L1 = "bottom_uppermost_layer"
 BOT_L2 = "bottom_lowermost_layer"
@@ -156,8 +142,6 @@ WEL_Q_L1 = "abstraction_uppermost_layer"
 WEL_Q_L2 = "abstraction_lowermost_layer"
 
 [fields.calibration]
-# Multipliers on kh of each lithology class, on the confining layer's kv,
-# and on the river-bed resistance; 0.1 throughout in the old runs.
 khuncon = 0.1
 khcon = 0.1
 khcar = 0.1
@@ -173,5 +157,4 @@ riverres = 0.1
 [post]
 phases = ["steady-state", "transient"]   # never spin-up: it saves only its last period's heads
 outputs = ["wtd", "hds"]
-layers = [1, 2]   # min 0 = uppermost active layer
-include_sea = true
+layers = [1, 2]

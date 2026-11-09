@@ -1410,15 +1410,4 @@ end subroutine addboundary_d
     return
   end function getwords
 
-  function fileexist(fname) result(lex)
-! ******************************************************************************
-    ! -- arguments
-    character(len=*), intent(in) :: fname
-    logical :: lex
-! ------------------------------------------------------------------------------
-    inquire(file=fname,exist=lex)
-    !
-    return
-  end function fileexist
-
 end module utilsmod

@@ -9,8 +9,6 @@ program datamap
   !
   implicit none
   !
-  integer(i4b) :: sea_opt
-  
   interface
     subroutine label_node(ia, ja, id, i4wk1d, ireg, stack)
       use utilsmod, only: i4b
@@ -87,34 +85,24 @@ program datamap
   real(r8b), dimension(:), allocatable :: regncell
 ! ------------------------------------------------------------------------------
   !
-  sea_opt = 1
-  !
-  !1        2           3         4           5    6      7    8    9    10
-  !sea_opt  ./map_glob  cat.nc    d_top.nc    thr  mxnnb  gir0 gir1 gic0 gic1
-  if (command_argument_count() /= 10) then
-    call errmsg('Usage: datamap <sea_opt> <out_pref> <catchments> <thickness>'// &
+  !1           2         3           4    5      6    7    8    9
+  !./map_glob  cat.nc    d_top.nc    thr  mxnnb  gir0 gir1 gic0 gic1
+  if (command_argument_count() /= 9) then
+    call errmsg('Usage: datamap <out_pref> <catchments> <thickness>'// &
       ' <layer threshold> <max neighbours> gir0 gir1 gic0 gic1')
   end if
-  call get_command_argument(1,s); read(s,*) sea_opt
-  !
-  if (sea_opt == 1) then
-    call logmsg("***** Using exclusive sea option *****")
-  else
-    call logmsg("***** Using inclusive sea option *****")
-  end if
-  !
-  call get_command_argument(5,s); read(s,*) thr
-  call get_command_argument(6,s); read(s,*) mxnnb
-  call get_command_argument(7,s); read(s,*) gir0
-  call get_command_argument(8,s); read(s,*) gir1
-  call get_command_argument(9,s); read(s,*) gic0
-  call get_command_argument(10,s); read(s,*) gic1
+  call get_command_argument(4,s); read(s,*) thr
+  call get_command_argument(5,s); read(s,*) mxnnb
+  call get_command_argument(6,s); read(s,*) gir0
+  call get_command_argument(7,s); read(s,*) gir1
+  call get_command_argument(8,s); read(s,*) gic0
+  call get_command_argument(9,s); read(s,*) gic1
   write(*,'(a,4(i5.5,a))') &
     '*** Processing for global bounding box (gir0,gir1,gic0,gic1) = (', &
   gir0,',',gir1,',',gic0,',',gic1,')...'
   !
-  call get_command_argument(2,out_pref)
-  call get_command_argument(3,f)
+  call get_command_argument(1,out_pref)
+  call get_command_argument(2,f)
   call raster_open(idf, f)
   ! addboundary marks sea by overwriting id 0, so the catchment raster may
   ! carry neither negative ids nor a nodata other than 0
@@ -141,7 +129,7 @@ program datamap
   call raster_close(idf)
   !
   ! label the sea cells
-  if (sea_opt == 1) call addboundary(xid, nc, nr)
+  call addboundary(xid, nc, nr)
   !
   do ir = 1, nr
     do ic = 1, nc
@@ -152,7 +140,7 @@ program datamap
   end do
   !
   ! layers per model cell (land or sea boundary); nlay is never read elsewhere
-  call get_command_argument(4,f)
+  call get_command_argument(3,f)
   call raster_open(idf, f)
   call raster_read_block(idf, gir0, gir1, gic0, gic1, r4wk2d)
   r4nodata = real(idf%nodata, r4b)
