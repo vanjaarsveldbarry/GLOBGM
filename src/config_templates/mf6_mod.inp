@@ -1,0 +1,27 @@
+NPER ${nper}
+STARTDATE ${startdate}
+TIME_UNITS ${time_units}
+
+${nmonth_spinup}
+${ss_strt_dir}
+${spu_strt_dir}
+
+${fields}
+
+# solver
+OUTER_MAXIMUM ${outer_maximum}
+INNER_MAXIMUM ${inner_maximum}
+COMPLEXITY ${complexity}
+PRINT_OPTION ${print_option}
+NEWTON ${newton}
+EXCHANGE_NEWTON ${exchange_newton}
+
+# model
+ICELLTYPE ${icelltype}
+NSTP_FAC ${nstp_fac}
+NDRNSYS ${drain_systems}
+NRIVSYS ${river_systems}
+ACT_STO ${act_sto}
+ACT_RIV ${act_riv}
+ACT_WEL ${act_wel}
+ACT_CHD2 ${act_chd2}

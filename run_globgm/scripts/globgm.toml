@@ -96,16 +96,12 @@ mf6ggm_write = "all"   # "all" | "solutions" | [first, last] model ids
 write_model_ids = true
 
 [solver]
+outer_maximum = 10000
+inner_maximum = 150
 complexity = "SIMPLE"   # SIMPLE | MODERATE | COMPLEX
 print_option = "ALLITER"   # NONE | SUMMARY | ALL | ALLITER
-rclose_option = ""   # "" | STRICT | L2NORM_RCLOSE | RELATIVE_RCLOSE
 newton = false
 exchange_newton = false
-
-[solver.ims]
-# Overrides of the preset by IMS keyword.
-OUTER_MAXIMUM = 10000
-INNER_MAXIMUM = 150
 
 [model]
 icelltype = 0
@@ -147,12 +143,6 @@ khcon = 0.1
 khcar = 0.1
 kvconf = 0.1
 riverres = 0.1
-
-[fields.multiply]
-# Per-field multipliers by [fields.files] key.
-
-[fields.add]
-# Per-field offsets, applied after the multiplier.
 
 [post]
 phases = ["steady-state", "transient"]   # never spin-up: it saves only its last period's heads

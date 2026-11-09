@@ -1,0 +1,6 @@
+${grid}
+${beg}
+${top}
+${nodata}
+1
+${phase}/ s ${isol} .${run}.hds ${wtd} ${layer_min} ${layer_max} ${beg} ${end} nc ./ ${output}.${run}.

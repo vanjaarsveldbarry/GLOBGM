@@ -1,15 +1,4 @@
-"""Sub-basins from the PCR-GLOBWB ldd: the catchment raster datamap reads.
-
-Going downstream, a cell becomes an outlet once the area draining to it that
-no upstream outlet has claimed reaches `area` km2; ldd outlets (pits, cells
-draining to sea or off the grid) always are. A sub-basin under half of `area`
-is then merged into the larger neighbour it shares the longest border with,
-which absorbs the many tiny coastal ones.
-Lakes (waterBodyIds) are never split: no outlet inside a lake, every cell
-where water leaves one is an outlet, and sub-basins sharing a lake are merged.
-
-Usage: make_subbasins.py <ldd.nc> <lakes.nc> <area km2> <out.nc>
-"""
+import json
 import sys
 
 import netCDF4
@@ -243,4 +232,10 @@ def main(ldd_nc, lakes_nc, area, out_nc):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2], float(sys.argv[3]), sys.argv[4])
+    p = json.loads(sys.argv[1])
+    main(
+        ldd_nc = p["fields"]["inputs"]["ldd"], 
+        lakes_nc=p["fields"]["inputs"]["lakes"], 
+        area=float(p["subbasins"]["area"]), 
+        out_nc=sys.argv[2]
+        )

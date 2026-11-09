@@ -1,34 +1,3 @@
-"""The twenty fields `mf6ggm` reads, derived from the 30" inputs over the
-datamap window: a port of the old PCR-GLOBWB-MODFLOW `.map` writer
-(reference/run_initial_conditions/model_tools_src/python/pcr-globwb/globgm/
-groundwater_MODFLOW.py; convert.md has the equations), computed in float32 as
-PCRaster did and written in the `raster_io` layout of `globgm_raster.write_nc`.
-
-Differences from the old pipeline, all because the inputs are native 30":
-discharge, recharge and abstraction are used as given (no runoff routing, no
-recharge correction factor); waterBodyIds are used as given (the old
-relabelling only renumbers them, and only `ids > 0` reaches the fields).
-Deliberate departure: the drain elevation is the DEM (the model top), and
-static. The old one interpolated PCR-GLOBWB's 5' satAreaFrac over the 3"
-sub-grid relief (dzRel, dem_minimum), which at 30" mismatches scales and, with
-the old interpolation's use of sat rather than its offset in the level
-interval, lifted drains a median 13 m above the land surface.
-Likewise the river stage and bed are capped at the DEM: the channel data's
-floodplain and riverbed lie above the 30" mean DEM in places, which held
-heads up to 30 m above the land surface.
-
-steady-state: forcing is the day-weighted mean over every forcing month,
-abstraction zero; all twenty fields go to <out>/steady-state/.
-transient: the [time] months. The fields the forcing drives get a time axis
-in <out>/transient/; the static ones are hard links to the steady-state ones.
-
-The window of every input is loaded before the workers fork (~125 GB for the
-global window); workers compute and compress row bands, the main process
-writes the chunks (h5py direct chunk write).
-
-Usage: make_fields.py <fields.json> <out_dir>
-with fields.json written by globgm_config.py.
-"""
 import calendar
 import datetime
 import json
@@ -46,7 +15,7 @@ from globgm_raster import CHUNK
 
 f4 = np.float32
 CHAN = ("bankfull_width", "bankfull_depth", "gradient", "dem_floodplain", "dem_riverbed")
-INPUTS = {   # name: (fields.json input, variable; None for the file's only data variable)
+INPUTS = {   # name: (params.json fields.inputs key, variable; None for the file's only data variable)
     "ldd": ("ldd", None), "area": ("cell_area", None), "dem": ("dem", None),
     "conf": ("confining", None), "thick": ("thickness", None),
     "ksat": ("ksat", None), "sy": ("specific_yield", None), "alpha": ("recession", None),
@@ -66,7 +35,7 @@ FORCED_KEYS = {
     "RECHARGE": "rch", "RIV_STAGE_L1": "stage", "RIV_RBOT_L1": "rbot",
     "WEL_Q_L1": "wel_up", "WEL_Q_L2": "wel_lo"}
 
-C = {}         # fields.json; LOADED and DAYS are set before the pool forks
+C = {}         # params.json fields; LOADED and DAYS are set before the pool forks
 LOADED = {}    # name -> window of a static input
 DAYS = None    # days per period
 OPEN = {}      # path -> netCDF4.Dataset; closed before the pool forks
@@ -326,9 +295,9 @@ def write(out, names, fn, work, times=None):
         f.close()
 
 
-def main(cfg_path, out_dir):
+def main(cfg, out_dir):
     global DAYS
-    C.update(json.loads(Path(cfg_path).read_text()))
+    C.update(json.loads(cfg)["fields"])
     rows, cols = window()
     C["window_rows"], C["window_cols"] = rows.stop - rows.start, cols.stop - cols.start
     v = var(C["inputs"]["discharge"], "time")

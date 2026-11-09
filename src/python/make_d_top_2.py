@@ -1,28 +1,4 @@
-"""Regenerate d_top_2 (upper/confining layer thickness, m) from the PCR-GLOBWB
-DEM and confining-layer rasters, as groundwater_MODFLOW.py:set_grid_for_two_layer_model
-does with usePreDefinedConfiningLayer = True, followed by the iMOD `C = A - B`
-that produced the published IDF:
-
-    dem  = cover(dem_average, 0.0)
-    conf = cover(confining_layer_thickness, 0.0)
-    b2   = dem - conf
-    t2   = max(0.1, dem - b2)
-    d_top_2 = dem - (dem - t2)
-
-The DEM does not cancel: every subtraction rounds in float32, and replaying all
-four is what makes the result bit-identical to d_top_2.idf. Doing it in one step
-as max(0.1, conf) leaves ~30 % of land cells off by up to 3e-5 m, enough to move
-cells across datamap's 0.1001 layer threshold.
-
-Valid everywhere, sea included: dem/confining are cover(x, 0.0)'d before the
-subtraction, so the arithmetic has no missing-data case. datamap only reads
-this file at model cells (land and addboundary sea) and never at open ocean
-(datamap.f90's `if (xid(ic,ir) == 0) cycle`), so there is no tile mask to
-replicate; the published IDF's nodata outside its 163 clone tiles was an
-artefact of its own tiled pipeline, not a model requirement.
-
-Usage: make_d_top_2.py <dem_average.nc> <confining.nc> <out.nc>
-"""
+import json
 import sys
 
 import netCDF4
@@ -76,4 +52,8 @@ def main(dem_nc, conf_nc, out_nc):
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:4])
+    p = json.loads(sys.argv[1])
+    main(
+        dem_nc=p["fields"]["inputs"]["dem"], 
+        conf_nc=p["fields"]["inputs"]["confining"], 
+        out_nc=sys.argv[2])
