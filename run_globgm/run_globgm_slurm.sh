@@ -1,11 +1,16 @@
 #!/usr/bin/env bash
-# Builds the binaries (pixi run build), then launches the GLOBGM pipeline
-# (run_globgm/scripts) with the slurm profile.
-# Nextflow stays in the foreground for the whole run and submits each stage
-# as its own job, so start this inside tmux/screen or with nohup.
+#SBATCH -p genoa
+#SBATCH -J globgm_driver
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=24
+#SBATCH --time=72:00:00
+#SBATCH -o /gpfs/work4/0/prjs1222/globgm_port/GLOBGM/run_globgm/globgm_driver.%j.out
+
 set -euo pipefail
 
-root="$(dirname "$(readlink -f "$0")")/.."
+script="$(readlink -f "$0")"
+[[ -n "${SLURM_JOB_ID:-}" ]] && script="$(scontrol show job "$SLURM_JOB_ID" | grep -oP 'Command=\K\S+')"
+root="$(dirname "$script")/.."
 root="$(readlink -f "$root")"
 cd "$root"
 
@@ -15,5 +20,6 @@ pixi run build
 out="$root/../output/run_globgm"
 mkdir -p "$out"
 cd "$out"
+unset $(compgen -v SLURM_)
 pixi run --manifest-path "$root/pixi.toml" \
   nextflow -log logs/nextflow.log run "$root/run_globgm/scripts/main.nf" -profile slurm

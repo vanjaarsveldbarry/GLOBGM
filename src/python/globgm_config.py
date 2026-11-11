@@ -120,10 +120,9 @@ def mf6_mod_inp(cfg, phase):
                 act_chd2=int(packages["chd2"]))
 
 
-def mf6ggmpost_inp(cfg, phase):
+def mf6ggmpost_inp(cfg, phase, beg, end):
     run = RUN[phase]
-    first_month, last_month = month_range(cfg["time"])
-    end = first_month if run == "ss" else last_month
+    first_month, _ = month_range(cfg["time"])
     fields_dir = "fields/steady-state" if run == "ss" else "fields/transient"
     layer_min, layer_max = cfg["post"]["layers"]
     hds = int("hds" in cfg["post"]["outputs"])
@@ -138,11 +137,11 @@ def mf6ggmpost_inp(cfg, phase):
                 nsol=nsol,
                 solutions="\n".join(
                     f"{phase}/ s {isol} .{run}.hds {hds} {wtd} {layer_min} {layer_max} "
-                    f"{first_month} {end} nc ./ {run}"
+                    f"{beg} {end} nc ./ {run}"
                     for isol in range(1, nsol + 1)))
 
 
-def params_json(cfg, here):
+def params_json(cfg, here, post_inps):
     phases = cfg["run"]["phases"]
     inputs_dir = (here / cfg["inputs"]["dir"]).resolve()
 
@@ -162,6 +161,7 @@ def params_json(cfg, here):
         "binaries": str((here / cfg["run"]["binaries"]).resolve()),
         "phases": phases,
         "post_phases": cfg["post"]["phases"],
+        "post_inps": post_inps,
         "sim": {phase: RUN[phase] for phase in phases},
         "subbasins": {"area": cfg["subbasins"]["area"]},
         "map_glob": {
@@ -192,9 +192,20 @@ def main(config_file, out):
     for phase in cfg["run"]["phases"]:
         files[f"mf6ggm_{RUN[phase]}.inp"] = mf6ggm_inp(cfg, here, phase)
         files[f"mf6_mod_{RUN[phase]}.inp"] = mf6_mod_inp(cfg, phase)
+    year, month = int(cfg["time"]["start"][:4]), int(cfg["time"]["start"][5:])
+    post_inps = {}
     for phase in cfg["post"]["phases"]:
-        files[f"mf6ggmpost_{RUN[phase]}.inp"] = mf6ggmpost_inp(cfg, phase)
-    files["params.json"] = params_json(cfg, here)
+        run = RUN[phase]
+        nmonths = 1 if run == "ss" else cfg["time"]["months"]
+        post_inps[phase] = []
+        for i, i0 in enumerate(range(0, nmonths, 12), 1):
+            n = month - 1 + i0
+            beg, end = month_range({"start": f"{year + n // 12:04d}-{n % 12 + 1:02d}",
+                                    "months": min(12, nmonths - i0)})
+            name = f"mf6ggmpost_{run}.inp" if run == "ss" else f"mf6ggmpost_{run}.{i:03d}.inp"
+            files[name] = mf6ggmpost_inp(cfg, phase, beg, end)
+            post_inps[phase].append(name)
+    files["params.json"] = params_json(cfg, here, post_inps)
 
     out.mkdir(parents=True, exist_ok=True)
     for name, text in files.items():

@@ -1,4 +1,6 @@
 # %%
+import os
+os.environ["NUMBA_NUM_THREADS"] = "8"
 from bokeh.io import output_notebook
 output_notebook()
 import hvplot.xarray
@@ -15,16 +17,16 @@ import xarray as xr
 
 SPATIAL_DIMS = ("latitude", "longitude")
 
-def plot_da_interactive(da, cmap="turbo", rasterize=True, clim=(None, None), display=True, width=800, height=600):
+def plot_da_interactive(da, cmap="turbo", rasterize=True, clim=(None, None), cnorm="eq_hist", display=True, width=800, height=600):
     plot = da.hvplot.image(x='longitude', y='latitude', cmap=cmap, hover=True, rasterize=rasterize,
-                           width=width, height=height, clim=clim, title=str(da.name))
+                           width=width, height=height, clim=clim, cnorm=cnorm, title=str(da.name))
     panel = pn.panel(plot)
     if display:
         return panel.show()
     else:
         return panel
 
-def plot_ds(ds, title="", cmap="turbo", rasterize=True, clim=(None, None), width=700, height=600):
+def plot_ds(ds, title="", cmap="turbo", rasterize=True, clim=(None, None), cnorm="eq_hist", width=700, height=600):
     """Map of one dataset with a variable selector, plus a selector for every
     non-spatial dim (layer, time, ...) of the chosen variable."""
     ds = ds.rename({k: v for k, v in {"lat": "latitude", "lon": "longitude"}.items() if k in ds.dims})
@@ -41,7 +43,7 @@ def plot_ds(ds, title="", cmap="turbo", rasterize=True, clim=(None, None), width
         return da
 
     def render(*_):
-        plot_box[:] = [plot_da_interactive(current_da(), cmap=cmap, rasterize=rasterize, clim=clim,
+        plot_box[:] = [plot_da_interactive(current_da(), cmap=cmap, rasterize=rasterize, clim=clim, cnorm=cnorm,
                                            display=False, width=width, height=height)]
 
     def rebuild(*_):
@@ -63,15 +65,17 @@ def plot_ds(ds, title="", cmap="turbo", rasterize=True, clim=(None, None), width
     render()
     return pn.Column(f"### {title}", variable, dim_box, plot_box).show()
 
+# coords_slice = {"lat": slice(-10.0, -44.0), "lon": slice(112.0, 154.0)}
 coords_slice = {"lat": slice(90, -90), "lon": slice(-180, 180)}
-# coords_slice = {"lat": slice(32.9, -34.9), "lon": slice(16.3, 32.9)}
 
 # ds = xr.open_zarr(
 # "/gpfs/work4/0/prjs1222/chapter3/output/2_calculate_limits/baseflow_limit/z_baseflow_limit.zarr",
 # consolidated=False)
 
 ds = xr.open_dataset(
-"/gpfs/work4/0/prjs1222/globgm_port/output/run_globgm/post/steady-state/wtd.ss_l2.nc")
+"/gpfs/work4/0/prjs1222/globgm_port/output/run_globgm/post/steady-state/wtd.ss_l2.nc", chunks={}, engine="h5netcdf").persist()
+ds = ds.sel(coords_slice)
+print(ds)
 
-plot_ds(ds, title="ds", cmap=cm.batlow, rasterize=True, clim=(None, None))
+plot_ds(ds, title="ds", cmap=cc.rainbow4, rasterize=True, clim=(None, 1000), cnorm="eq_hist")
 # %%

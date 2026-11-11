@@ -28,6 +28,7 @@ datashader = ">=0.19.1,<0.20"
 ipykernel = ">=7.4.0,<8"
 jupyter_bokeh = ">=4.1.0,<5"
 colorcet = ">=3.2.1,<4"
+h5netcdf = ">=1.8.2,<2"
 
 
 [tasks]
