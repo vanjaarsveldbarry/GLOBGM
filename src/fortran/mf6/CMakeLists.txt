@@ -1,5 +1,5 @@
 # The parallel MODFLOW 6 fork at the pinned commit: the only mf6 that reads
-# mf6ggm's packed binary input (design.md, "Non-goals"). mf6_serial.patch makes
+# write_mf6_input's packed binary input. mf6_serial.patch makes
 # its serial (#else) branches compile. Cloned into <build>/_deps once.
 include(FetchContent)
 FetchContent_Declare(mf6fork
@@ -14,7 +14,7 @@ FetchContent_MakeAvailable(mf6fork)
 file(GLOB_RECURSE MF6_SRC CONFIGURE_DEPENDS
   ${mf6fork_SOURCE_DIR}/src/*.f90 ${mf6fork_SOURCE_DIR}/src/*.fpp)
 
-# the fork stays at -O2 in Release, as the original GLOBGM build had it
+# the fork is built at -O2 in Release
 set(CMAKE_Fortran_FLAGS_RELEASE "-O2")
 
 find_package(MPI REQUIRED COMPONENTS Fortran)

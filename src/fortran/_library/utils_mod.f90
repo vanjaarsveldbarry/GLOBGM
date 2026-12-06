@@ -6,8 +6,7 @@ module utilsmod
     c_null_char, c_associated
   implicit none
 
-  ! os = 2 selects '/' separators and 'mkdir -p'. Formerly -DLINUX; Windows
-  ! (os = 1) is a non-goal (design.md), so the preprocessor guard is gone.
+  ! os = 2 selects '/' separators and 'mkdir -p'; Windows (os = 1) is not supported.
   integer(i4b), parameter :: os = 2
 
   character(len=1), parameter :: win_slash = '\'
@@ -1054,8 +1053,7 @@ end subroutine addboundary_d
     integer(i4b) :: i, id, id2, n
     integer(i4b), dimension(:), allocatable :: stack
 ! ------------------------------------------------------------------------------
-    ! reference recursed once per node; the explicit stack is bounded by the
-    ! node count instead of the process stack
+    ! explicit stack, bounded by the node count rather than the process stack
     allocate(stack(size(ia)-1))
     n = 1; stack(1) = id1; i4wk1d(id1) = ireg
     do while (n > 0)

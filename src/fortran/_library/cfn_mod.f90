@@ -1,8 +1,4 @@
 module cfn_mod
-! cfn_unique_i and cfn_idx_get_i, moved verbatim from utl.f90 (retired; see
-! design.md). Bodies unchanged except 'end' -> 'end function' and the external
-! declaration of cfn_idx_get_i inside cfn_unique_i commented out (it is a
-! module procedure here).
   implicit none
 contains
 

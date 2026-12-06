@@ -1,7 +1,0 @@
-${grid}
-${phase}/
-datamap/map_glob
-${nsolutions} ${single_model_solutions}
-${solutions}
-mf6_mod_${run}.inp
-${metis_imbalance}

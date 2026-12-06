@@ -50,8 +50,8 @@ def window_cells(grid, window):
             math.ceil(cells(window["east"] - grid["xmin"]))]
 
 
-def mf6ggm_inp(cfg, here, phase):
-    part = cfg["partition"]
+def write_mf6_input_inp(cfg, here, phase):
+    part = cfg["write_mf6_input"]["partition"]
 
     solutions = []
     for s in part["solutions"]:
@@ -65,7 +65,7 @@ def mf6ggm_inp(cfg, here, phase):
     if part["last_takes_remaining"]:
         nsolutions = -nsolutions
 
-    return fill("mf6ggm.inp",
+    return fill("write_mf6_input.inp",
                 grid=grid_line(cfg["grid"]),
                 phase=phase,
                 run=RUN[phase],
@@ -75,8 +75,9 @@ def mf6ggm_inp(cfg, here, phase):
                 metis_imbalance=part["metis_imbalance"])
 
 
-def mf6_mod_inp(cfg, phase):
-    time, solver, model, packages = cfg["time"], cfg["solver"], cfg["model"], cfg["model"]["packages"]
+def mf6_model_inp(cfg, phase):
+    stage = cfg["write_mf6_input"]
+    time, solver, model, packages = cfg["time"], stage["solver"], stage["model"], stage["model"]["packages"]
     run = RUN[phase]
     first_month, _ = month_range(time)
     fields_dir = "fields/steady-state" if run == "ss" else "fields/transient"
@@ -96,7 +97,7 @@ def mf6_mod_inp(cfg, phase):
     if run == "tr" and "spin-up" in cfg["run"]["phases"]:
         spu_strt_dir = "SPU_STRT_DIR ../../../spin-up/models/run_output_bin/"
 
-    return fill("mf6_mod.inp",
+    return fill("mf6_model.inp",
                 nper=nper,
                 startdate=f"{first_month}{time['start_day']:02d}",
                 time_units=time["time_units"],
@@ -120,16 +121,16 @@ def mf6_mod_inp(cfg, phase):
                 act_chd2=int(packages["chd2"]))
 
 
-def mf6ggmpost_inp(cfg, phase, beg, end):
+def write_mf6_outputs_inp(cfg, phase, beg, end):
     run = RUN[phase]
     first_month, _ = month_range(cfg["time"])
     fields_dir = "fields/steady-state" if run == "ss" else "fields/transient"
-    layer_min, layer_max = cfg["post"]["layers"]
-    hds = int("hds" in cfg["post"]["outputs"])
-    wtd = int("wtd" in cfg["post"]["outputs"])
-    nsol = len(cfg["partition"]["solutions"])
+    layer_min, layer_max = cfg["write_mf6_outputs"]["layers"]
+    hds = int("hds" in cfg["write_mf6_outputs"]["outputs"])
+    wtd = int("wtd" in cfg["write_mf6_outputs"]["outputs"])
+    nsol = len(cfg["write_mf6_input"]["partition"]["solutions"])
 
-    return fill("mf6ggmpost.inp",
+    return fill("write_mf6_outputs.inp",
                 grid=grid_line(cfg["grid"]),
                 beg=first_month,
                 top=f"{fields_dir}/{cfg['fields']['files']['TOP']}.nc",
@@ -149,27 +150,26 @@ def params_json(cfg, here, post_inps):
     if len(phases) > 1:
         field_phases.append("transient")
 
-    mf6ggm_write = cfg["partition"]["mf6ggm_write"]
-    if mf6ggm_write == "all":
-        mf6ggm_args = ""
-    elif mf6ggm_write == "solutions":
-        mf6ggm_args = "0"
+    write = cfg["write_mf6_input"]["write"]
+    if write == "all":
+        write_args = ""
+    elif write == "solutions":
+        write_args = "0"
     else:
-        mf6ggm_args = f"{mf6ggm_write[0]} {mf6ggm_write[1]}"
+        write_args = f"{write[0]} {write[1]}"
 
     return json.dumps({
         "binaries": str((here / cfg["run"]["binaries"]).resolve()),
         "phases": phases,
-        "post_phases": cfg["post"]["phases"],
-        "post_inps": post_inps,
         "sim": {phase: RUN[phase] for phase in phases},
         "subbasins": {"area": cfg["subbasins"]["area"]},
-        "map_glob": {
-            "layer_threshold": cfg["datamap"]["layer_threshold"],
-            "max_neighbours": cfg["datamap"]["max_neighbours"],
+        "build_topology": {
+            "layer_threshold": cfg["build_topology"]["layer_threshold"],
+            "max_neighbours": cfg["build_topology"]["max_neighbours"],
         },
-        "mf6ggm_args": mf6ggm_args,
-        "mf6": {"mode": cfg["run"]["mf6_mode"], "mpirun_args": cfg["run"]["mpirun_args"]},
+        "write_mf6_input": {"args": write_args},
+        "run_mf6": {"mode": cfg["run_mf6"]["mode"], "mpirun_args": cfg["run_mf6"]["mpirun_args"]},
+        "write_mf6_outputs": {"phases": cfg["write_mf6_outputs"]["phases"], "inps": post_inps},
         "fields": {
             "window": window_cells(cfg["grid"], cfg["window"]),
             "grid": cfg["grid"],
@@ -178,8 +178,12 @@ def params_json(cfg, here, post_inps):
             "nper": cfg["time"]["months"],
             "files": cfg["fields"]["files"],
             "calibration": cfg["fields"]["calibration"],
+            "parameters": cfg["fields"]["parameters"],
             "nodata": cfg["globals"]["nodata"],
-            "inputs": {key: str(inputs_dir / name) for key, name in cfg["inputs"].items() if key != "dir"},
+            "inputs": {key: {"file": str(inputs_dir / spec["file"]), "variable": spec["variable"]}
+                       for key, spec in cfg["inputs"].items() if key != "dir"},
+            "forcing": {key: {"file": str(inputs_dir / spec["file"]), "variable": spec["variable"]}
+                        for key, spec in cfg["forcing"].items()},
         },
     }, indent=2) + "\n"
 
@@ -190,11 +194,11 @@ def main(config_file, out):
 
     files = {}
     for phase in cfg["run"]["phases"]:
-        files[f"mf6ggm_{RUN[phase]}.inp"] = mf6ggm_inp(cfg, here, phase)
-        files[f"mf6_mod_{RUN[phase]}.inp"] = mf6_mod_inp(cfg, phase)
+        files[f"write_mf6_input_{RUN[phase]}.inp"] = write_mf6_input_inp(cfg, here, phase)
+        files[f"mf6_model_{RUN[phase]}.inp"] = mf6_model_inp(cfg, phase)
     year, month = int(cfg["time"]["start"][:4]), int(cfg["time"]["start"][5:])
     post_inps = {}
-    for phase in cfg["post"]["phases"]:
+    for phase in cfg["write_mf6_outputs"]["phases"]:
         run = RUN[phase]
         nmonths = 1 if run == "ss" else cfg["time"]["months"]
         post_inps[phase] = []
@@ -202,8 +206,8 @@ def main(config_file, out):
             n = month - 1 + i0
             beg, end = month_range({"start": f"{year + n // 12:04d}-{n % 12 + 1:02d}",
                                     "months": min(12, nmonths - i0)})
-            name = f"mf6ggmpost_{run}.inp" if run == "ss" else f"mf6ggmpost_{run}.{i:03d}.inp"
-            files[name] = mf6ggmpost_inp(cfg, phase, beg, end)
+            name = f"write_mf6_outputs_{run}.inp" if run == "ss" else f"write_mf6_outputs_{run}.{i:03d}.inp"
+            files[name] = write_mf6_outputs_inp(cfg, phase, beg, end)
             post_inps[phase].append(name)
     files["params.json"] = params_json(cfg, here, post_inps)
 

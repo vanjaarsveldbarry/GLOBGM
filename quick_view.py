@@ -73,9 +73,9 @@ coords_slice = {"lat": slice(90, -90), "lon": slice(-180, 180)}
 # consolidated=False)
 
 ds = xr.open_dataset(
-"/gpfs/work4/0/prjs1222/globgm_port/output/run_globgm/post/steady-state/wtd.ss_l2.nc", chunks={}, engine="h5netcdf").persist()
+"/gpfs/work4/0/prjs1222/globgm_port/output/run_globgm/write_mf6_outputs/steady-state/hds.ss_l2.nc", chunks={}, engine="h5netcdf").persist()
 ds = ds.sel(coords_slice)
 print(ds)
 
-plot_ds(ds, title="ds", cmap=cc.rainbow4, rasterize=True, clim=(None, 1000), cnorm="eq_hist")
+plot_ds(ds, title="ds", cmap=cc.rainbow4, rasterize=True, clim=(None, None), cnorm="eq_hist")
 # %%

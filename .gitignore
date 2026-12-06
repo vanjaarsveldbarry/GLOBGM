@@ -135,12 +135,3 @@ dmypy.json
 # pixi environments
 .pixi/*
 !.pixi/config.toml
-
-reference/ref_globgm_input/
-
-*.md
-
-# old download locations of METIS and the mf6 fork (now under the build dir)
-src/c/metis/metis-*
-src/fortran/mf6/modflow6-parallel/
-NOTES.txt

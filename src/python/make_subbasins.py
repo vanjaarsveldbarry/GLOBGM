@@ -206,15 +206,15 @@ def merge_small(lab, size, area):
     return size[used]
 
 
-def main(ldd_nc, lakes_nc, area, out_nc):
-    v = netCDF4.Dataset(ldd_nc)["Band1"]
+def main(ldd, water_body_ids, area, out_nc):
+    v = netCDF4.Dataset(ldd["file"])[ldd["variable"]]
     v.set_auto_maskandscale(False)
     ldd = v[:].astype(np.uint8)
     nrow, ncol = ldd.shape
     edges = np.radians(90.0 - np.arange(nrow + 1) * 180.0 / nrow)
     cell = R * R * np.radians(360.0 / ncol) * (np.sin(edges[:-1]) - np.sin(edges[1:]))
 
-    w = netCDF4.Dataset(lakes_nc)["waterBodyIds"]
+    w = netCDF4.Dataset(water_body_ids["file"])[water_body_ids["variable"]]
     w.set_auto_maskandscale(False)
     lake = w[0]
     lake = np.where(lake < 1e19, lake, 0).astype(np.int32)   # 1e20 fill -> 0
@@ -234,8 +234,8 @@ def main(ldd_nc, lakes_nc, area, out_nc):
 if __name__ == "__main__":
     p = json.loads(sys.argv[1])
     main(
-        ldd_nc = p["fields"]["inputs"]["ldd"], 
-        lakes_nc=p["fields"]["inputs"]["lakes"], 
+        ldd=p["fields"]["inputs"]["ldd"],
+        water_body_ids=p["fields"]["inputs"]["water_body_ids"],
         area=float(p["subbasins"]["area"]), 
         out_nc=sys.argv[2]
         )

@@ -1,5 +1,5 @@
 #   pixi run build    (= cmake --preset release && cmake --build --preset release)
-# Builds METIS, datamap, mf6ggm, mf6ggmpost, mf6 and mf6_par and installs the
+# Builds METIS, build_topology, write_mf6_input, write_mf6_outputs, mf6 and mf6_par and installs the
 # executables into CMAKE_INSTALL_PREFIX; settings live in CMakePresets.json.
 # Any failure is a build failure: no "-"-prefixed link lines, no phantom objects.
 cmake_minimum_required(VERSION 3.21)
@@ -17,7 +17,7 @@ set(CMAKE_BUILD_WITH_INSTALL_RPATH ON)
 
 find_package(netCDF-Fortran REQUIRED)
 find_package(OpenMP REQUIRED COMPONENTS Fortran)
-# mf6ggm calls H5Eset_auto2 itself (per-thread error printing); the HDF5
+# write_mf6_input calls H5Eset_auto2 itself (per-thread error printing); the HDF5
 # netCDF was built against sits next to it, FindHDF5 would need a C compiler
 get_target_property(_netcdff netCDF::netcdff LOCATION)
 get_filename_component(_netcdf_libdir ${_netcdff} DIRECTORY)
@@ -73,18 +73,18 @@ target_link_libraries(globgm_lib PUBLIC netCDF::netcdff ${METIS_LIB})
 target_include_directories(globgm_lib PUBLIC ${CMAKE_Fortran_MODULE_DIRECTORY})
 
 # --- tools ---------------------------------------------------------------
-add_executable(datamap datamap/datamap.f90)
-target_link_libraries(datamap PRIVATE globgm_lib)
+add_executable(build_topology build_topology/build_topology.f90)
+target_link_libraries(build_topology PRIVATE globgm_lib)
 
-# mf6ggm writes its models with OpenMP threads and inflates the forcing
+# write_mf6_input writes its models with OpenMP threads and inflates the forcing
 # rasters chunk by chunk on them (chunk_io.f90); the other tools stay serial
-add_executable(mf6ggm mf6ggm/chunk_io.f90 mf6ggm/mf6_module.f90 mf6ggm/mf6ggm.f90)
-target_link_libraries(mf6ggm PRIVATE globgm_lib OpenMP::OpenMP_Fortran ${HDF5_LIB} ${ZLIB_LIB})
+add_executable(write_mf6_input write_mf6_input/chunk_io.f90 write_mf6_input/mf6_module.f90 write_mf6_input/write_mf6_input.f90)
+target_link_libraries(write_mf6_input PRIVATE globgm_lib OpenMP::OpenMP_Fortran ${HDF5_LIB} ${ZLIB_LIB})
 
-add_executable(mf6ggmpost mf6ggmpost/mf6_post_module.f90 mf6ggmpost/mf6ggmpost.f90)
-target_link_libraries(mf6ggmpost PRIVATE globgm_lib)
+add_executable(write_mf6_outputs write_mf6_outputs/mf6_post_module.f90 write_mf6_outputs/write_mf6_outputs.f90)
+target_link_libraries(write_mf6_outputs PRIVATE globgm_lib)
 
 # --- MODFLOW 6 (mf6, mf6_par) ----------------------------------------------
 add_subdirectory(mf6)
 
-install(TARGETS datamap mf6ggm mf6ggmpost mf6 mf6_par RUNTIME DESTINATION .)
+install(TARGETS build_topology write_mf6_input write_mf6_outputs mf6 mf6_par RUNTIME DESTINATION .)

@@ -10,7 +10,7 @@ module metis_module
   
   integer(i4b), parameter :: mxslen = 1024
   
-  real(r4b) :: tolimbal = 1.00001  ! load imbalance tolerance; mf6ggm sets it from its .inp
+  real(r4b) :: tolimbal = 1.00001  ! load imbalance tolerance; write_mf6_input sets it from its .inp
   public :: tolimbal
   logical :: lump = .false.
   logical :: lump_indep = .false.

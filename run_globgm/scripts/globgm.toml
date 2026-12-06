@@ -1,11 +1,9 @@
 [globals]
-nodata = -9999.0   # float rasters written (sub-basins use 0, as datamap requires)
+nodata = -9999.0   # float rasters written (sub-basins use 0, as build_topology requires)
 
 [run]
 phases = ["steady-state", "spin-up", "transient"]
 binaries = "../../../output/run_globgm/binaries"
-mf6_mode = "par"
-mpirun_args = ""
 
 [grid]
 ncol = 43200
@@ -37,38 +35,48 @@ east = 180.0
 
 [inputs]
 dir = "/gpfs/work4/0/prjs1222/globgm_port/input"
-ldd = "lddsound_30sec_version_202005XX_correct_lat.nc"
-dem = "topography_30sec_03sec/dem_average_topography_parameters_30sec_february_2021_global_covered_with_zero.nc"
-confining = "confining_layer_thickness_version_2016_remapbil_to_30sec.nc"
-lakes = "lakes_and_reservoirs_30sec_global_2019_version_202005XX.nc"
-cell_area = "/gpfs/work4/0/prjs1222/globgm_input/_data/globgm_input/cdo_grid_area_30sec_map_correct_lat.nc"
-channel = "/gpfs/work4/0/prjs1222/globgm_input/_data/globgm_input/channel_parameters_30sec_february_2021_global_covered_with_zero.nc"
-thickness = "/gpfs/work4/0/prjs1222/globgm_input/_data/globgm_input/thickness_05min_remapbil_to_30sec_filled_with_pcr_correct_lat.nc"
-ksat = "/gpfs/work4/0/prjs1222/globgm_input/_data/globgm_input/k_conductivity_aquifer_30sec_v20241001.nc"
-specific_yield = "/gpfs/work4/0/prjs1222/globgm_input/_data/globgm_input/specific_yield_aquifer_30sec_v20241001.nc"
-recession = "/gpfs/work4/0/prjs1222/globgm_input/_data/globgm_input/recession_coefficient_30sec_filled_v20241001.nc"
-unconsolidated = "/gpfs/work4/0/prjs1222/globgm_input/_data/globgm_input/unconsolidated_class_v20241001.nc"
-consolidated = "/gpfs/work4/0/prjs1222/globgm_input/_data/globgm_input/consolidated_class_v20241001.nc"
-carbonate = "/gpfs/work4/0/prjs1222/globgm_input/_data/globgm_input/carbonate_class_v20241001.nc"
-recharge = "forcing_30sec_global/1979_1994/gwRecharge_monthTot_output.nc"
-abstraction = "forcing_30sec_global/1979_1994/totalGroundwaterAbstraction_monthTot_output.nc"
-discharge = "forcing_30sec_global/1979_1994/discharge_monthAvg_output.nc"
+ldd = { file = "lddsound_30sec_version_202005XX_correct_lat.nc", variable = "Band1" }
+cell_area = { file = "/gpfs/work4/0/prjs1222/globgm_input/_data/globgm_input/cdo_grid_area_30sec_map_correct_lat.nc", variable = "cell_area" }
+dem = { file = "topography_30sec_03sec/dem_average_topography_parameters_30sec_february_2021_global_covered_with_zero.nc", variable = "dem_average" }
+confining = { file = "confining_layer_thickness_version_2016_remapbil_to_30sec.nc", variable = "thickness_deklaag" }
+thickness = { file = "/gpfs/work4/0/prjs1222/globgm_input/_data/globgm_input/thickness_05min_remapbil_to_30sec_filled_with_pcr_correct_lat.nc", variable = "thickness" }
+ksat = { file = "/gpfs/work4/0/prjs1222/globgm_input/_data/globgm_input/k_conductivity_aquifer_30sec_v20241001.nc", variable = "Band1" }
+specific_yield = { file = "/gpfs/work4/0/prjs1222/globgm_input/_data/globgm_input/specific_yield_aquifer_30sec_v20241001.nc", variable = "Band1" }
+recession = { file = "/gpfs/work4/0/prjs1222/globgm_input/_data/globgm_input/recession_coefficient_30sec_filled_v20241001.nc", variable = "Band1" }
+unconsolidated = { file = "/gpfs/work4/0/prjs1222/globgm_input/_data/globgm_input/unconsolidated_class_v20241001.nc", variable = "Band1" }
+consolidated = { file = "/gpfs/work4/0/prjs1222/globgm_input/_data/globgm_input/consolidated_class_v20241001.nc", variable = "Band1" }
+carbonate = { file = "/gpfs/work4/0/prjs1222/globgm_input/_data/globgm_input/carbonate_class_v20241001.nc", variable = "Band1" }
+bankfull_width = { file = "/gpfs/work4/0/prjs1222/globgm_input/_data/globgm_input/channel_parameters_30sec_february_2021_global_covered_with_zero.nc", variable = "bankfull_width" }
+bankfull_depth = { file = "/gpfs/work4/0/prjs1222/globgm_input/_data/globgm_input/channel_parameters_30sec_february_2021_global_covered_with_zero.nc", variable = "bankfull_depth" }
+gradient = { file = "/gpfs/work4/0/prjs1222/globgm_input/_data/globgm_input/channel_parameters_30sec_february_2021_global_covered_with_zero.nc", variable = "gradient" }
+dem_floodplain = { file = "/gpfs/work4/0/prjs1222/globgm_input/_data/globgm_input/channel_parameters_30sec_february_2021_global_covered_with_zero.nc", variable = "dem_floodplain" }
+dem_riverbed = { file = "/gpfs/work4/0/prjs1222/globgm_input/_data/globgm_input/channel_parameters_30sec_february_2021_global_covered_with_zero.nc", variable = "dem_riverbed" }
+water_fraction = { file = "lakes_and_reservoirs_30sec_global_2019_version_202005XX.nc", variable = "fracWaterInp" }
+water_body_ids = { file = "lakes_and_reservoirs_30sec_global_2019_version_202005XX.nc", variable = "waterBodyIds" }
+
+[forcing]
+recharge = { file = "forcing_30sec_global/1979_1994/gwRecharge_monthTot_output.nc", variable = "data" }
+abstraction = { file = "forcing_30sec_global/1979_1994/totalGroundwaterAbstraction_monthTot_output.nc", variable = "data" }
+discharge = { file = "forcing_30sec_global/1979_1994/discharge_monthAvg_output.nc", variable = "data" }
 
 [subbasins]
 area = 500.0
 
-[datamap]
+[build_topology]
 layer_threshold = 0.1001
 max_neighbours = 100000
 
 [time]
-start = "1979-01"
+start = "1985-01"
 start_day = 1
 time_units = "DAYS"
-months = 12
-spinup_months = 12
+months = 120   # 1979-01 .. 1994-12 (16 years)
+spinup_months = 240
 
-[partition]
+[write_mf6_input]
+write = "all"   # "all" | "solutions" | [first, last] model ids
+
+[write_mf6_input.partition]
 # Global
 solutions = [
   { submodels = 224, mpi_ranks = 224 },
@@ -92,10 +100,9 @@ solutions = [
 last_takes_remaining = true
 single_model_solutions = 0
 metis_imbalance = 1.00001
-mf6ggm_write = "all"   # "all" | "solutions" | [first, last] model ids
 write_model_ids = true
 
-[solver]
+[write_mf6_input.solver]
 outer_maximum = 10000
 inner_maximum = 150
 complexity = "SIMPLE"   # SIMPLE | MODERATE | COMPLEX
@@ -103,17 +110,21 @@ print_option = "ALLITER"   # NONE | SUMMARY | ALL | ALLITER
 newton = false
 exchange_newton = false
 
-[model]
+[write_mf6_input.model]
 icelltype = 0
 nstp_fac = 1
 drain_systems = 1
 river_systems = 1
 
-[model.packages]
+[write_mf6_input.model.packages]
 sto = true
 riv = true
 wel = true
 chd2 = true
+
+[run_mf6]
+mode = "par"
+mpirun_args = ""
 
 [fields.files]
 TOP = "top_uppermost_layer"
@@ -138,13 +149,42 @@ WEL_Q_L1 = "abstraction_uppermost_layer"
 WEL_Q_L2 = "abstraction_lowermost_layer"
 
 [fields.calibration]
-khuncon = 0.1
-khcon = 0.1
-khcar = 0.1
-kvconf = 0.1
-riverres = 0.1
+khuncon = 1.0
+khcon = 1.0
+khcar = 1.0
+kvconf = 1.0
+riverres = 1.0
 
-[post]
+[fields.parameters]
+min_ksat = 0.01                      # m/d
+min_specific_yield = 0.01
+max_specific_yield = 1
+min_recession = 0.00025              # 1/d
+max_recession = 0.9999
+min_aquifer_thickness = 50           # m
+max_aquifer_thickness = 1000
+min_aquifer_below_confining = 50
+min_upper_thickness = 0.1
+min_lower_thickness = 5
+k_confining = 0.008476               # m/d
+min_transmissivity = 10              # m2/d
+max_transmissivity = 1e5
+min_resistance = 1                   # d
+max_resistance = 1e5
+min_storage = 1e-10
+max_storage = 0.5
+confined_storage = 0.003
+min_river_width = 5                  # m
+min_conductance_width = 2
+min_infiltrating_width = 10
+riverbed_thickness = 0.1
+max_riverbed_k = 0.1                 # m/d
+min_bed_resistance = 1               # d
+min_gradient = 5e-5
+manning_n = 0.04
+productive_transmissivity = 50       # m2/d
+
+[write_mf6_outputs]
 phases = ["steady-state", "transient"]   # never spin-up: it saves only its last period's heads
 outputs = ["wtd", "hds"]
 layers = [1, 2]

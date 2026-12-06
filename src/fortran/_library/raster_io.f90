@@ -1,28 +1,22 @@
 module raster_io
 ! ******************************************************************************
-! The single raster I/O module of the modernised GLOBGM tools (design.md,
-! "Rasters are NetCDF"). Replaces iMOD IDF (idfread/readidf_block/writeidf),
-! PCRaster .map (tMap) and ESRI .flt (readflt/writeflt).
+! Raster I/O for the GLOBGM tools: all rasters are NetCDF.
 !
 ! File layout (written by src/python/globgm_raster.py):
 !   dims (lat, lon), row 1 = north; one data variable "data" of int32 /
-!   float32 / float64 with _FillValue = the legacy nodata value; global
-!   attributes xmin ymin xmax ymax dx dy (float64) taken verbatim from the
-!   legacy header. A monthly field carries a leading (time) dimension and a
-!   "time" coordinate ("<unit> since <date>"); r%nt > 0 then, and every
-!   read of it must name the time index.
+!   float32 / float64 with _FillValue = the nodata value; global
+!   attributes xmin ymin xmax ymax dx dy (float64). A monthly field carries
+!   a leading (time) dimension and a "time" coordinate ("<unit> since
+!   <date>"); r%nt > 0 then, and every read of it must name the time index.
 !
-! In-memory convention: arr(ncol,nrow), arr(ic,ir), row 1 = north -- the same
-! as the retired idf%x, so call sites keep their loops.
+! In-memory convention: arr(ncol,nrow), arr(ic,ir), row 1 = north.
 !
 ! Values are read in the file's native type and converted here with
-! int()/real(), so truncation matches the reference exactly; a nodata cell
-! holds the converted _FillValue, and callers test against r%nodata converted
-! the same way. NaN is never produced.
+! int()/real(); a nodata cell holds the converted _FillValue, and callers
+! test against r%nodata converted the same way. NaN is never produced.
 !
 ! Every netCDF call is checked; any failure is a hard error naming the file
-! and the call. No retry, no sleep (retires the iMOD "keeps trying to find"
-! infinite loop).
+! and the call; there is no retry.
 ! ******************************************************************************
   use, intrinsic :: iso_fortran_env, only: error_unit, &
     i4b => int32, r4b => real32, r8b => real64
@@ -142,7 +136,7 @@ contains
       call raster_fatal('unsupported data type (expect int32/float32/float64)', fname)
     end select
     !
-    ! geometry: verbatim float64 attributes, never reconstructed from centres
+    ! geometry: float64 attributes, never reconstructed from centres
     call nc_check(nf90_get_att(ncid, NF90_GLOBAL, 'xmin', r%xmin), 'get_att(xmin)', fname)
     call nc_check(nf90_get_att(ncid, NF90_GLOBAL, 'ymin', r%ymin), 'get_att(ymin)', fname)
     call nc_check(nf90_get_att(ncid, NF90_GLOBAL, 'xmax', r%xmax), 'get_att(xmax)', fname)
@@ -150,8 +144,7 @@ contains
     call nc_check(nf90_get_att(ncid, NF90_GLOBAL, 'dx',   r%dx),   'get_att(dx)',   fname)
     call nc_check(nf90_get_att(ncid, NF90_GLOBAL, 'dy',   r%dy),   'get_att(dy)',   fname)
     !
-    ! nodata: read in the file's own type and promote, exactly as the legacy
-    ! reader stored a float32 header nodata into a real(8) field.
+    ! nodata: read in the file's own type and promote to real(8)
     select case (r%xtype)
     case (NF90_INT)
       call nc_check(nf90_get_att(ncid, varid, '_FillValue', i4v), 'get_att(_FillValue)', fname)
@@ -409,7 +402,7 @@ contains
 
   subroutine raster_create_i4(fname, ncol, nrow, xll, yll, cs, nodata)
     ! the file of raster_write_i4 without its data, for a writer that fills
-    ! the chunks itself (mf6ggm's chunk_io)
+    ! the chunks itself (write_mf6_input's chunk_io)
     character(len=*), intent(in) :: fname
     integer(i4b), intent(in) :: ncol, nrow, nodata
     real(r8b), intent(in) :: xll, yll, cs

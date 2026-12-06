@@ -17,9 +17,9 @@ def open_var(path, name):
     return v, flip, np.float32(v.getncattr("_FillValue"))
 
 
-def main(dem_nc, conf_nc, out_nc):
-    dem, dem_flip, dem_fill = open_var(dem_nc, "dem_average")
-    conf, conf_flip, conf_fill = open_var(conf_nc, "thickness_deklaag")
+def main(dem, confining, out_nc):
+    dem, dem_flip, dem_fill = open_var(dem["file"], dem["variable"])
+    conf, conf_flip, conf_fill = open_var(confining["file"], confining["variable"])
     nrow, ncol = conf.shape
     if dem.shape != conf.shape:
         raise ValueError(f"grid mismatch: dem {dem.shape} vs confining {conf.shape}")
@@ -54,6 +54,6 @@ def main(dem_nc, conf_nc, out_nc):
 if __name__ == "__main__":
     p = json.loads(sys.argv[1])
     main(
-        dem_nc=p["fields"]["inputs"]["dem"], 
-        conf_nc=p["fields"]["inputs"]["confining"], 
+        dem=p["fields"]["inputs"]["dem"],
+        confining=p["fields"]["inputs"]["confining"],
         out_nc=sys.argv[2])

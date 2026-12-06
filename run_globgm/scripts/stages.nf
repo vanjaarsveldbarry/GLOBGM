@@ -21,49 +21,49 @@ process preprocess_inputs {
   """
 }
 
-process map_glob {
-  publishDir params.output, mode: 'link', pattern: 'datamap'
+process build_topology {
+  publishDir params.output, mode: 'link', pattern: 'build_topology'
   publishDir params.logs, mode: 'link', pattern: '*.log'
   input:
     val c
     path cat
     path d_top_2
-    path tools, stageAs: 'tools/*'
+    path exe, stageAs: 'build_topology.exe'
   output:
-    path 'datamap', emit: datamap
+    path 'build_topology', emit: topology
     path '*.log'
   script:
   """
-  mkdir -p datamap
-  tools/datamap datamap/map_glob ${cat} ${d_top_2} \\
-    ${c.layer_threshold} ${c.max_neighbours} ${c.window.join(' ')} > datamap.log 2>&1 \\
-    || { tail -n 40 datamap.log >&2; exit 1; }
+  mkdir -p build_topology
+  ./build_topology.exe build_topology/map_glob ${cat} ${d_top_2} \\
+    ${c.layer_threshold} ${c.max_neighbours} ${c.window.join(' ')} > build_topology.log 2>&1 \\
+    || { tail -n 40 build_topology.log >&2; exit 1; }
   """
 }
 
-process mf6_input {
+process write_mf6_input {
   tag "${run}"
   publishDir params.logs, mode: 'link', pattern: '*.log'
   input:
-    path datamap
+    path topology
     path fields, stageAs: 'fields'
     tuple val(run), val(phase)
-    path ggm
-    path mod
+    path inp
+    path model_inp
     val args
-    path mf6ggm
+    path exe
   output:
     path "${phase}", emit: tree
     path '*.log'
   script:
   """
   mkdir ${phase}
-  ./${mf6ggm} ${ggm} ${args} > mf6ggm.${phase}.log 2>&1 \\
-    || { tail -n 40 mf6ggm.${phase}.log >&2; exit 1; }
+  ./${exe} ${inp} ${args} > write_mf6_input.${phase}.log 2>&1 \\
+    || { tail -n 40 write_mf6_input.${phase}.log >&2; exit 1; }
   """
 }
 
-process mf6 {
+process run_mf6 {
   tag "${phase}/${sol}"
   publishDir params.logs, mode: 'link', pattern: '*.log'
   input:
@@ -88,9 +88,9 @@ process mf6 {
   """
 }
 
-process mf6_tree {
+process merge_mf6_output {
   tag "${phase}"
-  publishDir "${params.output}/mf6ggm", mode: 'link'
+  publishDir "${params.output}/run_mf6", mode: 'link'
   input:
     path tree, stageAs: 'input'
     path bin, stageAs: 'bin/*'
@@ -108,51 +108,70 @@ process mf6_tree {
   """
 }
 
-process post {
+process write_mf6_outputs {
   tag "${run} ${inp.baseName}"
-  publishDir "${params.output}/post", mode: 'link', pattern: '*.nc',
-    saveAs: { phase == 'steady-state' ? "${phase}/${it.replaceFirst(/\.\d{8}_l/, '_l')}" : "${phase}/${it}" }
+  publishDir "${params.output}/write_mf6_outputs", mode: 'link', pattern: '*.nc',
+    saveAs: { f -> phase == 'steady-state' ? "${phase}/${f.replaceFirst(/\.\d{8}_l/, '_l')}" : "${phase}/${f}" }
   publishDir params.logs, mode: 'link', pattern: '*.log'
   input:
     path tree
     path fields, stageAs: 'fields'
     tuple val(run), val(phase)
     path inp
-    path mf6ggmpost
+    path exe
   output:
     path '*.nc'
     path '*.log'
   script:
   """
-  ./${mf6ggmpost} ${inp} > ${inp.baseName}.log 2>&1 \\
+  ./${exe} ${inp} > ${inp.baseName}.log 2>&1 \\
     || { tail -n 40 ${inp.baseName}.log >&2; exit 1; }
   """
 }
 
-def cfg(name) { file("${params.output}/config/${name}") }
-def tool(c, name) { file("${c.binaries}/${name}") }
+def binary(config, name) { file("${config.binaries}/${name}") }
+def config_file(name) { file("${params.output}/config/${name}") }
+
+def nam_suffix(config, phase_name) {
+  if (phase_name == 'steady-state') return 'ic_sh0'
+  if (phase_name == 'spin-up') return 'spu'
+  return 'spin-up' in config.phases ? 'ic_spu' : 'ic_ss'
+}
+
+def solution(nam) {
+  def dd = nam.readLines()*.trim().find { line -> line.startsWith('DOMAIN_DECOMPOSITION') }
+  def ranks = dd ? dd.tokenize()[1] as int : 1
+  [nam.name.tokenize('.')[0], ranks, nam.name]
+}
 
 workflow phase {
   take:
-    c
-    ph
-    datamap
-    fl
-    strt
+    config
+    phase_name
+    topology
+    fields
+    prev_tree
   main:
-    def run = c.sim[ph]
-    def nam = ['steady-state': 'ic_sh0', 'spin-up': 'spu', 'transient': 'spin-up' in c.phases ? 'ic_spu' : 'ic_ss'][ph]
-    mf6_input(datamap, fl, [run, ph], cfg("mf6ggm_${run}.inp"), cfg("mf6_mod_${run}.inp"), c.mf6ggm_args, tool(c, 'mf6ggm'))
-    def tree = mf6_input.out.tree
-    def sols = tree.flatMap { files("${it}/solutions/run_input/s*.${c.mf6.mode}.mfsim.${nam}.nam") }
-      .map { f ->
-        def dd = f.readLines()*.trim().find { it.startsWith('DOMAIN_DECOMPOSITION') }
-        [f.name.tokenize('.')[0], dd ? dd.tokenize()[1] as int : 1, f.name]
-      }
-    mf6(tree, strt, ph, sols, c.mf6, tool(c, c.mf6.mode == 'par' ? 'mf6_par' : 'mf6'))
-    mf6_tree(tree, mf6.out.bin.collect(), mf6.out.lst.collect(), mf6.out.sim.collect(), ph)
-    if (ph in c.post_phases)
-      post(mf6_tree.out, fl, [run, ph], Channel.fromList(c.post_inps[ph]).map { cfg(it) }, tool(c, 'mf6ggmpost'))
+    def sim = config.sim[phase_name]
+
+    write_mf6_input(topology, fields, [sim, phase_name],
+      config_file("write_mf6_input_${sim}.inp"), config_file("mf6_model_${sim}.inp"),
+      config.write_mf6_input.args, binary(config, 'write_mf6_input'))
+    def tree = write_mf6_input.out.tree
+
+    def nam = nam_suffix(config, phase_name)
+    def solutions = tree
+      .flatMap { dir -> files("${dir}/solutions/run_input/s*.${config.run_mf6.mode}.mfsim.${nam}.nam") }
+      .map { f -> solution(f) }
+    def mf6_exe = binary(config, config.run_mf6.mode == 'par' ? 'mf6_par' : 'mf6')
+    run_mf6(tree, prev_tree, phase_name, solutions, config.run_mf6, mf6_exe)
+
+    merge_mf6_output(tree, run_mf6.out.bin.collect(), run_mf6.out.lst.collect(), run_mf6.out.sim.collect(), phase_name)
+
+    if (phase_name in config.write_mf6_outputs.phases) {
+      def post_inps = channel.fromList(config.write_mf6_outputs.inps[phase_name]).map { inp -> config_file(inp) }
+      write_mf6_outputs(merge_mf6_output.out, fields, [sim, phase_name], post_inps, binary(config, 'write_mf6_outputs'))
+    }
   emit:
-    mf6_tree.out
+    merge_mf6_output.out
 }

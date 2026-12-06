@@ -18,5 +18,3 @@ cp -p "$src/lakes_and_reservoirs_30sec_global_2019_version_202005XX.nc" "$dst/"
 # monthly 30" forcing from the DAG
 # pixi exec --spec python=3.12 --spec python-irodsclient \
   # python /gpfs/work4/0/prjs1222/globgm_port/GLOBGM/run_globgm/temp_processing/get_1km_forcing.py "$dst/forcing_30sec"
-
-# DAG_PASSWORD='Rp5m3Tt6ssTAuboO-GsZarfuT-dI0gM7'
