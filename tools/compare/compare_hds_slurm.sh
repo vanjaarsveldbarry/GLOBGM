@@ -11,4 +11,4 @@ set -euo pipefail
 
 root=/gpfs/work4/0/prjs1222/globgm_port/GLOBGM
 export MPLBACKEND=Agg
-pixi run --manifest-path "$root/pixi.toml" python "$root/run_globgm/compare/compare_hds.py"
+pixi run -e dev --manifest-path "$root/pixi.toml" python "$root/run_globgm/compare/compare_hds.py"
