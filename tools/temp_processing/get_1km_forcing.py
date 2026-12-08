@@ -17,11 +17,11 @@ from irods.session import iRODSSession
 
 ENV = Path.home() / ".irods/irods_environment_DAG.json"
 CA = Path.home() / ".irods/cacert.pem"
-PASSWORD = "Rp5m3Tt6ssTAuboO-GsZarfuT-dI0gM7"
+PASSWORD = "75dOhyTBVjzh8Ui36-TysPVNp8voV3hN"
 SRC = "/nluu14p/home/vault-pilot/pcrglobwb_global_30arcsec[1746459966]/original/output/30sec/newDownscale"
 FILES = ("discharge_monthAvg_output.nc", "gwRecharge_monthTot_output.nc",
          "totalGroundwaterAbstraction_monthTot_output.nc")
-PERIODS = ("1979_1994",)
+PERIODS = ("1995_2009","2010_2019")
 
 
 def main(dst, listing):

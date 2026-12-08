@@ -1,6 +1,7 @@
-"""Merge the 244 PCR-GLOBWB clone tiles of each forcing file into one global
-30" NetCDF in the `raster_io` layout of `globgm_raster.write_nc`; NaN/fill
-becomes NODATA, values are left as in the source.
+"""Merge the 244 PCR-GLOBWB clone tiles of each forcing file, with the given
+periods concatenated in time, into one global 30" NetCDF in the `raster_io`
+layout of `globgm_raster.write_nc`; NaN/fill becomes NODATA, values are left as
+in the source.
 Tiles overlap but their valid cells barely do (~0.2%, catchment edges): there
 discharge takes the larger value (more upstream area), the rest the first.
 
@@ -9,7 +10,7 @@ and chunking; every (file, month, row band) is merged and compressed (shuffle +
 deflate, as write_nc) by a worker, and the main process only writes the chunks
 (h5py direct chunk write), so all cores work.
 
-Usage: merge_forcing.py <forcing_30sec dir> <period, e.g. 1979_1994> <out_dir>
+Usage: merge_forcing.py <forcing_30sec dir> <out_dir> <period, e.g. 1979_1994>...
 """
 import os
 import sys
@@ -31,7 +32,7 @@ BAND = 8 * CHUNK   # rows per work unit
 FILES = ("discharge_monthAvg_output.nc", "gwRecharge_monthTot_output.nc",
          "totalGroundwaterAbstraction_monthTot_output.nc")
 
-TILES = {}   # name -> [(path, var, r0, r1, c0, c1)], set before the pool forks
+TILES = {}   # name -> per period [(path, var, r0, r1, c0, c1)], set before the pool forks
 OPEN = {}    # per worker: path -> netCDF variable
 
 
@@ -73,11 +74,12 @@ def skeleton(path, times):
 
 
 def unit(args):
-    """Merge rows [b0, b0+BAND) of month t and return its compressed chunks."""
-    name, t, b0 = args
+    """Merge rows [b0, b0+BAND) of month t of period k and return its compressed
+    chunks, placed at output month tg."""
+    name, k, t, tg, b0 = args
     b1 = min(b0 + BAND, NROW)
     g = np.full((b1 - b0, NCOL), np.nan, "<f4")
-    for p, var, r0, r1, c0, c1 in TILES[name]:
+    for p, var, r0, r1, c0, c1 in TILES[name][k]:
         lo, hi = max(r0, b0), min(r1, b1)
         if lo >= hi:
             continue
@@ -98,22 +100,25 @@ def unit(args):
             part = g[r:r + CHUNK, c:c + CHUNK]
             blk[:part.shape[0], :part.shape[1]] = part
             shuffled = blk.view("u1").reshape(-1, 4).T.tobytes()
-            chunks.append(((t, b0 + r, c), zlib.compress(shuffled, 1)))
+            chunks.append(((tg, b0 + r, c), zlib.compress(shuffled, 1)))
     return name, chunks
 
 
-def main(src, period, out_dir):
+def main(src, out_dir, *periods):
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    nt, work = {}, []
+    work = []
     for name in FILES:
-        TILES[name] = tiles(sorted(Path(src).glob(f"*/{period}/netcdf/{name}")))
-        with netCDF4.Dataset(TILES[name][0][0]) as ds:
-            times = ds["time"][:].astype("f8"), ds["time"].units
-        skeleton(out_dir / name, times)
-        nt[name] = len(times[0])
-        work += [(name, t, b0) for t in range(nt[name]) for b0 in range(0, NROW, BAND)]
-        print(f"{name}: {len(TILES[name])} tiles, {nt[name]} months", flush=True)
+        TILES[name] = [tiles(sorted(Path(src).glob(f"*/{per}/netcdf/{name}"))) for per in periods]
+        times = []
+        for k, tl in enumerate(TILES[name]):
+            with netCDF4.Dataset(tl[0][0]) as ds:
+                t, units = ds["time"][:].astype("f8"), ds["time"].units
+            work += [(name, k, i, len(times) + i, b0) for i in range(t.size)
+                     for b0 in range(0, NROW, BAND)]
+            times += list(t)
+        skeleton(out_dir / name, (np.array(times), units))
+        print(f"{name}: {[len(tl) for tl in TILES[name]]} tiles, {len(times)} months", flush=True)
     files = {n: h5py.File(out_dir / n, "r+") for n in FILES}
     dsets = {n: f["data"] for n, f in files.items()}
     n = os.cpu_count()
@@ -133,4 +138,4 @@ def main(src, period, out_dir):
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:4])
+    main(*sys.argv[1:])

@@ -55,9 +55,9 @@ water_fraction = { file = "lakes_and_reservoirs_30sec_global_2019_version_202005
 water_body_ids = { file = "lakes_and_reservoirs_30sec_global_2019_version_202005XX.nc", variable = "waterBodyIds" }
 
 [forcing]
-recharge = { file = "forcing_30sec_global/1979_1994/gwRecharge_monthTot_output.nc", variable = "data" }
-abstraction = { file = "forcing_30sec_global/1979_1994/totalGroundwaterAbstraction_monthTot_output.nc", variable = "data" }
-discharge = { file = "forcing_30sec_global/1979_1994/discharge_monthAvg_output.nc", variable = "data" }
+recharge = { file = "forcing_30sec_global/1979_2019/gwRecharge_monthTot_output.nc", variable = "data" }
+abstraction = { file = "forcing_30sec_global/1979_2019/totalGroundwaterAbstraction_monthTot_output.nc", variable = "data" }
+discharge = { file = "forcing_30sec_global/1979_2019/discharge_monthAvg_output.nc", variable = "data" }
 
 [subbasins]
 area = 500.0
@@ -70,7 +70,7 @@ max_neighbours = 100000
 start = "1985-01"
 start_day = 1
 time_units = "DAYS"
-months = 120   # 1979-01 .. 1994-12 (16 years)
+months = 420
 spinup_months = 240
 
 [write_mf6_input]
