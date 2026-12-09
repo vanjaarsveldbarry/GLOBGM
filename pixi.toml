@@ -3,7 +3,7 @@ authors = ["Barry van Jaarsveld <a.s.vanjaarsveld@uu.nl>"]
 channels = ["conda-forge", "bioconda"]
 name = "GLOBGM"
 platforms = ["linux-64"]
-version = "0.1.0"
+version = "1.2.0"
 
 [dependencies]
 python = ">=3.14.7,<3.15"
@@ -39,4 +39,4 @@ default = { solve-group = "default" }
 dev = { features = ["dev"], solve-group = "default" }
 
 [tasks]
-build = { cmd = "cmake --preset release && cmake --build --preset release", cwd = "src/fortran" }
+build = { cmd = "cmake --preset release -B {{ out }}/work/build -DCMAKE_INSTALL_PREFIX={{ out }}/binaries && cmake --build {{ out }}/work/build --target install -j 8", args = [{ arg = "out", default = "$PIXI_PROJECT_ROOT/../output/run_globgm" }], cwd = "src/fortran" }
