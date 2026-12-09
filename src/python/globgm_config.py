@@ -142,7 +142,7 @@ def write_mf6_outputs_inp(cfg, phase, beg, end):
                     for isol in range(1, nsol + 1)))
 
 
-def params_json(cfg, here, post_inps):
+def params_json(cfg, here, post_inps, binaries):
     phases = cfg["run"]["phases"]
     inputs_dir = (here / cfg["inputs"]["dir"]).resolve()
 
@@ -159,7 +159,7 @@ def params_json(cfg, here, post_inps):
         write_args = f"{write[0]} {write[1]}"
 
     return json.dumps({
-        "binaries": str((here / cfg["run"]["binaries"]).resolve()),
+        "binaries": str(binaries),
         "phases": phases,
         "sim": {phase: RUN[phase] for phase in phases},
         "subbasins": {"area": cfg["subbasins"]["area"]},
@@ -209,7 +209,7 @@ def main(config_file, out):
             name = f"write_mf6_outputs_{run}.inp" if run == "ss" else f"write_mf6_outputs_{run}.{i:03d}.inp"
             files[name] = write_mf6_outputs_inp(cfg, phase, beg, end)
             post_inps[phase].append(name)
-    files["params.json"] = params_json(cfg, here, post_inps)
+    files["params.json"] = params_json(cfg, here, post_inps, out.parent / "binaries")
 
     out.mkdir(parents=True, exist_ok=True)
     for name, text in files.items():

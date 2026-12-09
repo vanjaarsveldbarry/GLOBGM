@@ -3,7 +3,6 @@ nodata = -9999.0   # float rasters written (sub-basins use 0, as build_topology 
 
 [run]
 phases = ["steady-state", "spin-up", "transient"]
-binaries = "../../../output/run_globgm/binaries"
 
 [grid]
 ncol = 43200

@@ -14,11 +14,13 @@ root="$(dirname "$script")/.."
 root="$(readlink -f "$root")"
 cd "$root"
 
-pixi run build
-
-# launched from the run's output root, so .nextflow/ and logs/ land there
 out="$root/../output/run_globgm"
 mkdir -p "$out"
+out="$(readlink -f "$out")"
+
+pixi run build "$out"
+
+# launched from the run's output root, so .nextflow/ and logs/ land there
 cd "$out"
 unset $(compgen -v SLURM_)
 pixi run --manifest-path "$root/pixi.toml" \

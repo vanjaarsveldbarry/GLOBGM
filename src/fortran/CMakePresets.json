@@ -4,27 +4,20 @@
     {
       "name": "release",
       "displayName": "Release",
-      "description": "-O3 (mf6 fork -O2). Use ifx/ifort as CMAKE_Fortran_COMPILER on HPC. Install prefix must match [run] binaries in run_globgm/scripts/globgm.toml.",
-      "binaryDir": "${sourceDir}/../../../output/run_globgm/work/build",
+      "description": "-O3 (mf6 fork -O2). Use ifx/ifort as CMAKE_Fortran_COMPILER on HPC. Build dir (-B) and CMAKE_INSTALL_PREFIX come from the pixi build task.",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
-        "CMAKE_Fortran_COMPILER": "gfortran",
-        "CMAKE_INSTALL_PREFIX": "${sourceDir}/../../../output/run_globgm/binaries"
+        "CMAKE_Fortran_COMPILER": "gfortran"
       }
     },
     {
       "name": "debug",
       "inherits": "release",
       "displayName": "Debug",
-      "description": "-O2 -g with bounds checking; installs over the release binaries.",
-      "binaryDir": "${sourceDir}/../../../output/run_globgm/work/build-debug",
+      "description": "-O2 -g with bounds checking.",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug"
       }
     }
-  ],
-  "buildPresets": [
-    { "name": "release", "configurePreset": "release", "jobs": 8, "targets": ["install"] },
-    { "name": "debug", "configurePreset": "debug", "jobs": 8, "targets": ["install"] }
   ]
 }
